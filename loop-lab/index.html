@@ -1458,7 +1458,8 @@ Return JSON only:
  "events":[{"step":0-(16*bars-1),"n":semitones from layer root (-24..36),"len":steps (0.25-64),"vel":0-1,"slide":bool optional,"syl":"for voice layers: ONE sung syllable, Russian or Latin letters, e.g. ля, ла, ма, о, ду, ни, la"}],
  "random":{"count":0-64,"nRange":[-12,24],"len":0.1-2}  optional: extra randomly placed hits (rain, crackle, sparkles)
 }]}
-Voice: for any singing, humming, choir, "ля-ля-ля", a sung word or a little song, use a voice layer: child voice = voice child, octave 1 (around C4-C5); female octave 1; male octave 0. Write a simple catchy original melody with one syllable per note (split words into syllables: "де-воч-ка"), each note 1-4 steps, small steps between notes; vel 0.8-1. Keep consonants simple (л, м, н, д, б, т, с); vowels а о у э и ы are clear. You may add a soft pad or no accompaniment. Never use lyrics of existing songs — invent your own words or use la-la.
+Voice: for any singing, humming, choir, "ля-ля-ля", a sung word or a little song, use a voice layer: child voice = voice child, octave 1 (around C4-C5); female octave 1; male octave 0. Write a simple catchy original melody with one syllable per note (split words into syllables: "де-воч-ка"), each note 1-4 steps, small steps between notes; vel 0.8-1. Keep consonants simple (л, м, н, д, б, т, с); vowels а о у э и ы are clear. Use ONLY the voice layer(s): no pad, no beat, no bass, no drone, no background, no extra effects layers, unless the user explicitly asks for music under the voice. Never use lyrics of existing songs — invent your own words or use la-la.
+STRICT RULE: build only what the user literally asked for. Never add accompaniment, background beds, ambience, pads, drums or extra decorative layers they did not mention. Extra layers are allowed only when they are parts of that same single sound (e.g. a kick's click). Keep reverb/delay low unless asked.
 Steps are 16th notes. For a one-shot, set loop false, bars 1 and put events at step 0 (len = how long the note is held). Keep total level sane (sum of vol around 2). Use the user's tempo/key if given. Make it musical and genuinely close to the description.`;
 
 function fapply(r){
@@ -1580,6 +1581,7 @@ async function fask(modify,extra){
   const prompt=`${SPEC}\n\n${want}\n${modify&&P?`Current patch (change it as asked, keep the rest):\n${JSON.stringify(P.raw)}\n`:''}${extra||''}\nRequest (Russian, maybe dictated with typos — guess what was meant):\n"""${t}"""`;
   const r=cfg.ai?await llm(prompt,false):freeDesign(t,kind);
   if(!r||!Array.isArray(r.layers)||!r.layers.length)throw{code:'bad'};
+  if(Array.isArray(r.layers)&&r.layers.some(x=>x&&x.src==='voice')&&!/музык|аккомпан|бит|барабан|бас|пэд|пад|под\s|фон|минус|аранж|с\s+(синт|гитар|пианино)/i.test(t))r.layers=r.layers.filter(x=>x&&x.src==='voice');
   if(kind!=='loop'){r.loop=false;if(!(r.layers||[]).some(x=>x&&x.src==='voice'))r.bars=1}else r.loop=true;P=fapply(r);fshow();$('#fst').textContent=P.note;buf=await frender();fwaveDraw(buf);fplay();
  }catch(e){$('#fst').textContent=e?.code==='bad'?'Claude вернул что-то не то, попробуй ещё раз.':llmErr(e)}
  [go,$('#fmod'),$('#fvar')].forEach(b=>b.disabled=false);
