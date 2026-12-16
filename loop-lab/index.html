@@ -38,6 +38,7 @@ nav .ai.on{background:var(--s);color:#111}
 <a class="tab" href="#gen" data-tab="gen">Генератор</a>
 <a class="tab" href="#mono" data-tab="mono">monologue</a>
 <a class="tab" href="#clone" data-tab="clone">Клон кика</a>
+<a class="tab" href="#lib" data-tab="lib">★ Библиотека</a>
 <button class="gear" id="gear" aria-label="Настройки">⚙ <span class="ai" id="aiBadge">ИИ выкл</span></button>
 </div></nav>
 
@@ -232,6 +233,7 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 </style>
 <section class="wrap exp" id="exp">
 <button id="dlLoop">Скачать луп WAV</button>
+<button class="svb" id="svGen">★ В библиотеку</button>
 <button class="sec" id="dlAll">Пак: луп + стемы + ваншоты (ZIP)</button>
 <p id="dlnote">WAV 44.1 кГц / 16 бит. Луп бесшовный, хвосты завёрнуты в начало.</p>
 </section>
@@ -282,12 +284,44 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 <button id="cAB">▶ По очереди</button>
 <button id="cdl">Скачать WAV</button>
 <button id="cgen">В генератор</button>
+<button class="svb" id="svClone">★ В библиотеку</button>
 </div>
 <div class="cgrid">
 <div class="ccard"><h2>Что я услышал</h2><div id="cinfo"></div></div>
 <div class="ccard"><h2>Подкрути копию</h2><div id="cknobs"></div></div>
 </div>
 </div>
+</div>
+</main>
+<main id="v-lib" hidden>
+<style>
+.lh{padding:20px 0 6px}
+.lh h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+.lh h1 span{color:var(--s)}
+.lh p{color:var(--mut);margin:6px 0 0;max-width:70ch}
+.lbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
+.lbar input{flex:1 1 220px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 12px;font-size:16px}
+.lf{display:flex;flex-wrap:wrap;gap:6px}
+.lf button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:transparent;font-size:14px}
+.lf button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.llist{display:grid;gap:8px;margin-bottom:40px}
+.li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:14px;padding:10px}
+.li .pl{width:52px;height:52px;border-radius:50%;border:0;background:var(--c);color:#111;font-size:20px;font-weight:800}
+.li .nm{font-weight:600;overflow-wrap:anywhere}
+.li .nm input{width:100%;min-height:40px;border-radius:8px;border:1px solid var(--line);background:#141414;padding:0 8px;font-size:16px}
+.li .meta{color:var(--mut);font-size:13px}
+.li .act{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.li .act button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#2a2a2a;font-size:13px}
+.li .act .del.sure{background:var(--k);color:#111}
+.lempty{color:var(--mut);padding:30px 0}
+.svb{min-height:46px;padding:0 18px;border-radius:23px;border:1px solid var(--s)!important;background:transparent!important;color:var(--s)!important;font-weight:600}
+@media(max-width:600px){.li{grid-template-columns:52px minmax(0,1fr)}.li .act{grid-column:1/-1;justify-content:flex-start}}
+</style>
+<div class="wrap">
+<div class="lh"><h1>Библиотека<span>.</span></h1><p>Всё, что ты сохранил кнопкой ★ в других вкладках: лупы, звуки, мелодии для monologue, кики и сэмплы с Freesound. Тапни ▶, чтобы послушать, «Открыть», чтобы вернуться к правке.</p></div>
+<div class="lbar"><input id="lq" placeholder="Поиск по названию" aria-label="Поиск по библиотеке"><div class="lf" id="lf"></div></div>
+<div class="lempty" id="lst"></div>
+<div class="llist" id="llist"></div>
 </div>
 </main>
 <main id="v-mono" hidden>
@@ -368,7 +402,7 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 <p class="why" id="mwhy"></p>
 <div class="mplay">
 <button class="pp" id="mpp">▶ Слушать</button>
-<button id="measy">Проще</button><button id="mhard">Сложнее</button>
+<button id="measy">Проще</button><button id="mhard">Сложнее</button><button class="svb" id="svMono">★ В библиотеку</button>
 <label>Темп для разучивания <input type="range" id="mslow" min="40" max="100" value="100"><output id="mslowv">100%</output></label>
 </div>
 <div class="kbwrap"><div class="kb25" id="kb25" aria-label="Клавиатура monologue E–E"></div>
@@ -416,7 +450,7 @@ function llmErr(e){return e?.code==='badkey'?'Ключ Anthropic не подош
 
 function saveBlob(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 
-function show(){const t=['#gen','#mono','#clone'].includes(location.hash)?location.hash.slice(1):'search';$('#v-clone').hidden=t!=='clone';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';$('#v-mono').hidden=t!=='mono';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+function show(){const t=['#gen','#mono','#clone','#lib'].includes(location.hash)?location.hash.slice(1):'search';$('#v-clone').hidden=t!=='clone';$('#v-lib').hidden=t!=='lib';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';$('#v-mono').hidden=t!=='mono';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',show);
 
 const SR_=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -511,7 +545,7 @@ async function fs(reset){
   const r=await fetch(u);if(!r.ok)throw{code:r.status};
   const j=await r.json();items=items.concat(j.results||[]);
   $('#smsg').textContent=j.count?`Нашлось ${j.count}. Тапни ▶ чтобы послушать.`:'Ничего не нашлось. Попробуй другой вариант запроса выше.';
-  $('#slist').insertAdjacentHTML('beforeend',(j.results||[]).map(x=>`<div class="it" data-id="${+x.id}"><button class="pl" aria-label="Слушать">▶</button><div><div class="nm">${esc(x.name)}</div><div class="meta">${esc(fmtD(+x.duration||0))} · ${esc(x.username)} · ${esc((x.license||'').replace(/^https?:\/\/creativecommons\.org\/(licenses|publicdomain)\//,'CC ').replace(/\/$/,''))}</div><span class="wf" style="background-image:url('${esc(x.images?.waveform_m||'')}')"><i></i></span></div><div class="act"><button class="dl">Скачать</button><a href="${esc(String(x.url||'').startsWith('https://')?x.url:'https://freesound.org/s/'+x.id+'/')}" target="_blank" rel="noopener">Оригинал</a></div></div>`).join(''));
+  $('#slist').insertAdjacentHTML('beforeend',(j.results||[]).map(x=>`<div class="it" data-id="${+x.id}"><button class="pl" aria-label="Слушать">▶</button><div><div class="nm">${esc(x.name)}</div><div class="meta">${esc(fmtD(+x.duration||0))} · ${esc(x.username)} · ${esc((x.license||'').replace(/^https?:\/\/creativecommons\.org\/(licenses|publicdomain)\//,'CC ').replace(/\/$/,''))}</div><span class="wf" style="background-image:url('${esc(x.images?.waveform_m||'')}')"><i></i></span></div><div class="act"><button class="sv">★ Сохранить</button><button class="dl">Скачать</button><a href="${esc(String(x.url||'').startsWith('https://')?x.url:'https://freesound.org/s/'+x.id+'/')}" target="_blank" rel="noopener">Оригинал</a></div></div>`).join(''));
   $('#smore').hidden=!j.next;
  }catch(e){$('#smsg').textContent=e?.code===401?'Ключ Freesound не подошёл, проверь в настройках.':'Freesound не ответил. Проверь интернет и попробуй ещё раз.'}
 }
@@ -521,6 +555,7 @@ const byId=id=>items.find(x=>String(x.id)===String(id));
 function stopAll(){audio.pause();document.querySelectorAll('.it.playing').forEach(x=>{x.classList.remove('playing');x.querySelector('.pl').textContent='▶'});playingId=null}
 $('#slist').onclick=async e=>{
  const row=e.target.closest('.it');if(!row)return;const x=byId(row.dataset.id);if(!x)return;
+ if(e.target.closest('.sv')){const b=e.target.closest('.sv');try{await window.__lib.add('fs',x.name,{id:x.id,name:x.name,previews:x.previews,url:x.url,username:x.username,license:x.license,duration:x.duration});b.textContent='★ Есть'}catch{b.textContent='Не вышло'}return}
  if(e.target.closest('.pl')){
   if(playingId===row.dataset.id){stopAll();return}
   stopAll();audio.src=x.previews['preview-hq-mp3'];playingId=row.dataset.id;row.classList.add('playing');row.querySelector('.pl').textContent='■';
@@ -818,6 +853,7 @@ $('#rnd').onclick=()=>{if(!cfg.ai){const k=Object.keys(OFF),n=k[Math.floor(Math.
 
 drawAll();
 mic($('#gmic'),$('#txt'));
+window.__gen={get:()=>JSON.parse(JSON.stringify(S)),render:async s=>{const k=S;S=JSON.parse(JSON.stringify(s));try{return await renderLoop()}finally{S=k}},set:async s=>{S=s;drawAll();if(!playing)start();else update()}};
 window.__genSetKick=(k,bpm)=>{Object.assign(S.kick,k);if(bpm)S.bpm=Math.round(bpm);drawAll();if(!playing)start();else update()};
 }
 
@@ -1093,6 +1129,7 @@ const MEX=['эсид бас ля минор 130 со слайдами','тёмн
 $('#mex').innerHTML=MEX.map(e=>`<button>${esc(e)}</button>`).join('');
 $('#mex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mq').value=b.textContent;go(false)};
 mic($('#mmic'),$('#mq'));
+window.__mono={get:()=>M?JSON.parse(JSON.stringify(M)):null,set:async m=>{if(playing)mplay();M=m;render()}};
 }
 
 
@@ -1207,6 +1244,7 @@ function monoWav(b){const n=b.length,ab=new ArrayBuffer(44+n*2),v=new DataView(a
  w('RIFF');u32(36+n*2);w('WAVE');w('fmt ');u32(16);u16(1);u16(1);u32(b.sampleRate);u32(b.sampleRate*2);u16(2);u16(16);w('data');u32(n*2);const d=b.getChannelData(0);for(let i=0;i<n;i++){v.setInt16(p,Math.round(Math.max(-1,Math.min(1,d[i]))*32767),true);p+=2}return new Uint8Array(ab)}
 $('#cdl').onclick=async()=>{if(!copyBuf)return;const bt=$('#cdl'),o=bt.textContent;const data=monoWav(copyBuf),name='kick_clone.wav';
  try{if(typeof _dl!=='undefined')await saveBlob('kick_clone.zip',czip(name,data));else saveBlob(name,new Blob([data],{type:'audio/wav'}));bt.textContent='Готово'}catch(e){bt.textContent=e&&e.code==='declined'?'Отменено':'Не вышло'}setTimeout(()=>bt.textContent=o,1500)};
+window.__clone={get:()=>K?JSON.parse(JSON.stringify(K)):null,synth:k=>synth(k),set:async k=>{K=k;tpl=null;await resynth();showRes()}};
 $('#cgen').onclick=()=>{if(!K||!window.__genSetKick)return;window.__genSetKick({p0:Math.round(Math.min(400,K.p0)),p1:Math.round(Math.min(90,Math.max(30,K.p1))),pdec:Math.min(.3,Math.max(.01,K.pdec)),dec:Math.min(1.6,Math.max(.08,K.dec)),drive:K.drive,click:K.click},K.meta.bpm);location.hash='#gen'};
 
 function drawRec(m,on){const cv=$('#cwave');cv.hidden=false;const w=cv.width=cv.clientWidth*2,h=cv.height=220,x=cv.getContext('2d');x.clearRect(0,0,w,h);x.fillStyle='#8f8b82';const st=Math.max(1,Math.floor(m.length/w));
@@ -1225,6 +1263,113 @@ $('#crec').onclick=async()=>{
   rec.start();b.classList.add('on');let t=0;cst('Запись… 0 с (дай 6–10 секунд)');tmr=setInterval(()=>{t++;b.textContent='■ Стоп ('+t+' с)';cst('Запись… '+t+' с');if(t>=12)rec&&rec.stop()},1000);b.textContent='■ Стоп (0 с)';
  }catch(e){rec=null;cst('Нет доступа к микрофону. Разреши его в настройках браузера или загрузи аудиофайл.')}
 };
+}
+
+
+/* ---------- library ---------- */
+{
+const TY={gen:['Лупы','Луп','var(--k)','#gen'],free:['Звуки','Звук','var(--b)','#free'],mono:['monologue','monologue','var(--h)','#mono'],clone:['Кики','Кик','#ff7a4d','#clone'],fs:['Freesound','Сэмпл','var(--s)','#search']};
+const avail=Object.keys(TY).filter(k=>k==='fs'?!!document.getElementById('v-search'):!!document.getElementById('v-'+k));
+let items=[],flt='all',store=null,aud=new Audio(),playingId=null,lac=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const timeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+
+/* storage: claude db (private per person) if available, else this browser */
+const lsStore={async list(){try{return JSON.parse(localStorage.getItem('ll_lib')||'[]')}catch{return[]}},
+ async put(it){const a=await this.list();const i=a.findIndex(x=>x.id===it.id);if(i>=0)a[i]=it;else a.push(it);localStorage.setItem('ll_lib',JSON.stringify(a))},
+ async del(id){const a=(await this.list()).filter(x=>x.id!==id);localStorage.setItem('ll_lib',JSON.stringify(a))},where:'в этом браузере'};
+async function getStore(){
+ if(store)return store;
+ if(window.claude){try{const db=await timeout(claude.use('db'),10000),u=db?await timeout(claude.use('user'),10000):null;const id=u?await u.id():null;
+  if(db&&id){const path='data/users/'+id;store={async list(){const s=await db.collection(path).get();return s.docs.map(d=>({...d.data()}))},async put(it){await db.doc(path+'/'+it.id).set(clone(it))},async del(id2){await db.doc(path+'/'+id2).delete()},where:'в твоём аккаунте Claude'};return store}}catch{}}
+ store=lsStore;return store;
+}
+async function load(){$('#lst').textContent='Загружаю…';try{const s=await getStore();items=(await s.list()).sort((a,b)=>b.t-a.t)}catch{items=[]}draw()}
+async function add(type,title,data){
+ const it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,title:String(title||TY[type][1]).slice(0,80),t:Date.now(),data:clone(data)};
+ const s=await getStore();await s.put(it);items.unshift(it);draw();return it;
+}
+window.__lib={add};
+
+const fmtD=t=>{const d=new Date(t);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})};
+function draw(){
+ const counts={all:items.length};avail.forEach(k=>counts[k]=items.filter(i=>i.type===k).length);
+ $('#lf').innerHTML=[['all','Всё'],...avail.map(k=>[k,TY[k][0]])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${flt===k}">${esc(n)} ${counts[k]||0}</button>`).join('');
+ const q=$('#lq').value.trim().toLowerCase(),list=items.filter(i=>(flt==='all'||i.type===flt)&&(!q||i.title.toLowerCase().includes(q)));
+ $('#lst').textContent=items.length?(list.length?'':'Ничего не найдено.'):'Пока пусто. Жми ★ В библиотеку в любой вкладке, и сохранённое появится тут. Хранится '+(store?store.where:'')+'.';
+ $('#llist').innerHTML=list.map(i=>{const T=TY[i.type]||TY.gen;return `<div class="li" data-id="${esc(i.id)}" style="--c:${T[2]}"><button class="pl" aria-label="Слушать">${playingId===i.id?'■':'▶'}</button><div><div class="nm">${esc(i.title)}</div><div class="meta">${esc(T[1])} · ${esc(meta(i))} · ${esc(fmtD(i.t))}</div></div><div class="act"><button class="op">Открыть</button>${i.type!=='mono'?'<button class="dl">Скачать</button>':''}<button class="rn">Имя</button><button class="del">Удалить</button></div></div>`}).join('');
+}
+function meta(i){const d=i.data||{};if(i.type==='gen')return d.bpm+' BPM';if(i.type==='free')return d.loop?d.bpm+' BPM луп':'ваншот';if(i.type==='mono')return (d.bpm||'')+' BPM';if(i.type==='clone')return Math.round(d.p1||0)+' Гц';if(i.type==='fs')return (d.username||'Freesound');return ''}
+$('#lf').onclick=e=>{const b=e.target.closest('button');if(!b)return;flt=b.dataset.f;draw()};
+$('#lq').oninput=draw;
+
+async function renderIt(i){
+ if(i.type==='gen'&&window.__gen)return window.__gen.render(i.data);
+ if(i.type==='free'&&window.__free)return window.__free.render(i.data);
+ if(i.type==='clone'&&window.__clone)return window.__clone.synth(i.data);
+ return null;
+}
+let lsrc=null;
+function stopAll(){aud.pause();if(lsrc){try{lsrc.stop()}catch{}lsrc=null}playingId=null}
+function lwav(b){const ch=b.numberOfChannels,n=b.length,ab=new ArrayBuffer(44+n*ch*2),v=new DataView(ab);let p=0;const w=x=>{for(const c of x)v.setUint8(p++,c.charCodeAt(0))},u32=x=>{v.setUint32(p,x,true);p+=4},u16=x=>{v.setUint16(p,x,true);p+=2};
+ w('RIFF');u32(36+n*ch*2);w('WAVE');w('fmt ');u32(16);u16(1);u16(ch);u32(b.sampleRate);u32(b.sampleRate*ch*2);u16(ch*2);u16(16);w('data');u32(n*ch*2);const d=[...Array(ch)].map((_,c)=>b.getChannelData(c));
+ for(let i=0;i<n;i++)for(let c=0;c<ch;c++){v.setInt16(p,Math.round(Math.max(-1,Math.min(1,d[c][i]))*32767),true);p+=2}return new Uint8Array(ab)}
+const LCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function lzip(name,data){const nm=new TextEncoder().encode(name);let cr=0xFFFFFFFF;for(let i=0;i<data.length;i++)cr=LCT[(cr^data[i])&255]^(cr>>>8);cr=(cr^0xFFFFFFFF)>>>0;const sz=data.length;
+ const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint32(14,cr,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+ const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint32(16,cr,true);e.setUint32(20,sz,true);e.setUint32(24,sz,true);e.setUint16(28,nm.length,true);
+ const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,1,true);z.setUint16(10,1,true);z.setUint32(12,46+nm.length,true);z.setUint32(16,30+nm.length+sz,true);
+ return new Blob([new Uint8Array(h.buffer),nm,data,new Uint8Array(e.buffer),nm,new Uint8Array(z.buffer)])}
+const safe=s=>String(s).replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')||'sound';
+
+$('#llist').onclick=async e=>{
+ const row=e.target.closest('.li');if(!row)return;const it=items.find(x=>x.id===row.dataset.id);if(!it)return;
+ const b=e.target.closest('button');if(!b)return;
+ if(b.classList.contains('pl')){
+  if(playingId===it.id){stopAll();draw();return}
+  stopAll();
+  if(it.type==='fs'){aud.src=it.data.previews?.['preview-hq-mp3']||'';playingId=it.id;draw();try{await aud.play()}catch{stopAll();draw()}aud.onended=()=>{stopAll();draw()};return}
+  if(it.type==='mono'){openIt(it);return}
+  b.textContent='…';const buf=await renderIt(it);if(!buf){draw();return}
+  if(!lac)lac=new (window.AudioContext||window.webkitAudioContext)();await lac.resume();const s=lac.createBufferSource();s.buffer=buf;s.connect(lac.destination);s.onended=()=>{if(lsrc===s){lsrc=null;playingId=null;draw()}};s.start();lsrc=s;playingId=it.id;draw();return;
+ }
+ if(b.classList.contains('op'))return openIt(it);
+ if(b.classList.contains('dl')){
+  const o=b.textContent;b.textContent='…';
+  try{if(it.type==='fs'){const u=it.data.previews?.['preview-hq-mp3'];try{const r=await fetch(u);if(!r.ok)throw 0;const bl=await r.blob();if(typeof _dl!=='undefined')await saveBlob(safe(it.title)+'.zip',lzip(safe(it.title)+'.mp3',new Uint8Array(await bl.arrayBuffer())));else saveBlob(safe(it.title)+'.mp3',bl)}catch{window.open(u,'_blank')}}
+   else{const buf=await renderIt(it);const data=lwav(buf),nm=safe(it.title)+'.wav';if(typeof _dl!=='undefined')await saveBlob(safe(it.title)+'.zip',lzip(nm,data));else saveBlob(nm,new Blob([data],{type:'audio/wav'}))}
+   b.textContent='Готово'}catch(err){b.textContent=err&&err.code==='declined'?'Отменено':'Не вышло'}
+  setTimeout(()=>b.textContent=o,1500);return;
+ }
+ if(b.classList.contains('rn')){
+  const nm=row.querySelector('.nm');nm.innerHTML=`<input value="${esc(it.title)}" aria-label="Новое имя">`;const inp=nm.querySelector('input');inp.focus();inp.select();
+  const done=async ok=>{if(ok){const v=inp.value.trim();if(v&&v!==it.title){it.title=v.slice(0,80);try{await (await getStore()).put(it)}catch{}}}draw()};
+  inp.onkeydown=ev=>{if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)};inp.onblur=()=>done(true);return;
+ }
+ if(b.classList.contains('del')){
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Точно?';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='Удалить'}},3000);return}
+  if(playingId===it.id)stopAll();try{await (await getStore()).del(it.id)}catch{}items=items.filter(x=>x.id!==it.id);draw();
+ }
+};
+async function openIt(it){
+ stopAll();
+ const h={gen:window.__gen,free:window.__free,mono:window.__mono,clone:window.__clone}[it.type];
+ if(it.type==='fs'){location.hash='#search';const q=$('#sq');if(q){q.value=it.data.name||it.title}return}
+ if(!h)return;location.hash=TY[it.type][3];await h.set(clone(it.data));
+}
+
+/* save buttons */
+async function saveBtn(btn,type,getTitle,getData){
+ const o=btn.textContent;const d=getData();if(!d){btn.textContent='Сначала сделай звук';setTimeout(()=>btn.textContent=o,1500);return}
+ btn.disabled=true;try{await add(type,getTitle(),d);btn.textContent='★ Сохранено'}catch{btn.textContent='Не сохранилось'}setTimeout(()=>{btn.textContent=o;btn.disabled=false},1600)}
+const hook=(id,type,title,data)=>{const b=document.getElementById(id);if(b)b.onclick=()=>saveBtn(b,type,title,data)};
+hook('svGen','gen',()=>{const t=$('#txt')?.value.trim();return t?t.slice(0,60):'Луп '+(window.__gen?.get().bpm||'')+' BPM'},()=>window.__gen?.get());
+hook('svFree','free',()=>window.__free?.get()?.title,()=>window.__free?.get());
+hook('svMono','mono',()=>$('#mt')?.textContent||'Мелодия',()=>window.__mono?.get());
+hook('svClone','clone',()=>{const k=window.__clone?.get();return k?'Кик '+Math.round(k.p1)+' Гц'+(k.meta?.bpm?' из трека '+Math.round(k.meta.bpm)+' BPM':''):'Кик'},()=>window.__clone?.get());
+
+addEventListener('hashchange',()=>{if(location.hash==='#lib')draw()});
+load();
 }
 
 drawSettings();show();
