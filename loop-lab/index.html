@@ -1404,7 +1404,7 @@ function fvoice(ctx,l,out,t,e,sd){
  const nb=ctx._nb,breath=ctx.createBufferSource();breath.buffer=nb;breath.loop=true;const bg=ctx.createGain(),blp=ctx.createBiquadFilter();blp.type='lowpass';blp.frequency.value=2500;bg.gain.value=.012;breath.connect(blp).connect(bg).connect(voiced);
  const bank=ctx.createGain(),fl=[];
  for(let k=0;k<3;k++){const f=ctx.createBiquadFilter();f.type='bandpass';const g=ctx.createGain();g.gain.value=[1,.55,.28][k]*(k===0?1:1);voiced.connect(f).connect(g).connect(bank);fl.push(f)}
- const vca=ctx.createGain();bank.connect(vca).connect(out);
+ const vca=ctx.createGain();bank.gain.value=3.2;bank.connect(vca).connect(out);
  const V=VOW[P.vow].map(x=>x*fs);
  // consonant timing
  let tc=t,amp0=1;const cons=P.cons.map(c=>CONS[c]).filter(Boolean);
@@ -1415,15 +1415,15 @@ function fvoice(ctx,l,out,t,e,sd){
   const cf=(c.f||V).map(x=>x*fs);setF(cf,tc,'set');
   vca.gain.setValueAtTime(0,tc);vca.gain.linearRampToValueAtTime(c.amp*e.vel,tc+.012);
   if(c.roll){for(let i=0;i<3;i++){vca.gain.setValueAtTime(c.amp*e.vel*.2,tc+.02+i*.025);vca.gain.setValueAtTime(c.amp*e.vel,tc+.032+i*.025)}}
-  if(c.hiss||c.burst){const n=ctx.createBufferSource();n.buffer=nb;const hf=ctx.createBiquadFilter();hf.type='bandpass';hf.frequency.value=Math.min(4500,(c.hiss||c.burst))*(fs>1?1.05:1);hf.Q.value=c.hiss?1.2:.8;const ng=ctx.createGain();
-   if(c.hiss){ng.gain.setValueAtTime(0,tc);ng.gain.linearRampToValueAtTime(.18*e.vel,tc+.025);ng.gain.setValueAtTime(.18*e.vel,tc+c.t-.02);ng.gain.linearRampToValueAtTime(0,tc+c.t)}
-   if(c.burst){const bt=tc+c.t-.015;ng.gain.setValueAtTime(0,bt);ng.gain.linearRampToValueAtTime(.12*e.vel,bt+.006);ng.gain.setTargetAtTime(0,bt+.007,c.asp?.02:.006)}
+  if(c.hiss||c.burst){const n=ctx.createBufferSource();n.buffer=nb;const hf=ctx.createBiquadFilter();hf.type='bandpass';hf.frequency.value=Math.min(4500,(c.hiss||c.burst))*(fs>1?1.05:1);hf.Q.value=c.hiss?1.2:.8;const ng=ctx.createGain();ng.gain.value=0;ng.gain.setValueAtTime(0,tc);
+   if(c.hiss){ng.gain.setValueAtTime(0,tc);ng.gain.linearRampToValueAtTime(.05*e.vel,tc+.025);ng.gain.setValueAtTime(.05*e.vel,tc+c.t-.02);ng.gain.linearRampToValueAtTime(0,tc+c.t)}
+   if(c.burst){const bt=tc+c.t-.015;ng.gain.setValueAtTime(0,bt);ng.gain.linearRampToValueAtTime(.035*e.vel,bt+.006);ng.gain.setTargetAtTime(0,bt+.007,c.asp?.02:.006)}
    n.connect(hf).connect(ng).connect(out);n.start(tc,Math.random());n.stop(tc+c.t+.12)}
   tc+=c.t;
  }
  if(cons.length){
   if(P.glide){const G=[300,2200,3000].map(x=>x*fs);setF(G,tc,'ramp');tc+=.04}
-  setF(V,tc+.06,'ramp');vca.gain.linearRampToValueAtTime(e.vel,tc+.03);
+  const la=cons[cons.length-1];vca.gain.setValueAtTime((la?la.amp:0)*e.vel,tc);setF(V,tc+.06,'ramp');vca.gain.linearRampToValueAtTime(e.vel,tc+.035);
  }else if(P.glide){const G=[300,2200,3000].map(x=>x*fs);setF(G,t,'set');setF(V,t+.08,'ramp')}
  const rel=Math.max(tc+.05,end);
  if(P.coda&&CONS[P.coda]){const cf=(CONS[P.coda].f||V).map(x=>x*fs);setF(cf,rel-.05,'ramp');vca.gain.setTargetAtTime(CONS[P.coda].amp*e.vel*.8,rel-.05,.02)}
