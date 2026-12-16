@@ -1401,7 +1401,7 @@ function fvoice(ctx,l,out,t,e,sd){
  const vib=ctx.createOscillator(),vg=ctx.createGain();vib.frequency.value=5.4;vg.gain.setValueAtTime(0,t);vg.gain.linearRampToValueAtTime(vt==='child'?18:25,t+Math.min(.35,dur*.6));vib.connect(vg).connect(src.detune);
  const tilt=ctx.createBiquadFilter();tilt.type='lowpass';tilt.frequency.value=vt==='male'?3500:4500;
  const voiced=ctx.createGain();src.connect(tilt).connect(voiced);
- const nb=ctx._nb,breath=ctx.createBufferSource();breath.buffer=nb;breath.loop=true;const bg=ctx.createGain();bg.gain.value=.04;breath.connect(bg).connect(voiced);
+ const nb=ctx._nb,breath=ctx.createBufferSource();breath.buffer=nb;breath.loop=true;const bg=ctx.createGain(),blp=ctx.createBiquadFilter();blp.type='lowpass';blp.frequency.value=2500;bg.gain.value=.012;breath.connect(blp).connect(bg).connect(voiced);
  const bank=ctx.createGain(),fl=[];
  for(let k=0;k<3;k++){const f=ctx.createBiquadFilter();f.type='bandpass';const g=ctx.createGain();g.gain.value=[1,.55,.28][k]*(k===0?1:1);voiced.connect(f).connect(g).connect(bank);fl.push(f)}
  const vca=ctx.createGain();bank.connect(vca).connect(out);
@@ -1415,9 +1415,9 @@ function fvoice(ctx,l,out,t,e,sd){
   const cf=(c.f||V).map(x=>x*fs);setF(cf,tc,'set');
   vca.gain.setValueAtTime(0,tc);vca.gain.linearRampToValueAtTime(c.amp*e.vel,tc+.012);
   if(c.roll){for(let i=0;i<3;i++){vca.gain.setValueAtTime(c.amp*e.vel*.2,tc+.02+i*.025);vca.gain.setValueAtTime(c.amp*e.vel,tc+.032+i*.025)}}
-  if(c.hiss||c.burst){const n=ctx.createBufferSource();n.buffer=nb;const hf=ctx.createBiquadFilter();hf.type=c.hiss?'highpass':'bandpass';hf.frequency.value=(c.hiss||c.burst)*(fs>1?1.1:1);hf.Q.value=c.hiss?.7:1.5;const ng=ctx.createGain();
-   if(c.hiss){ng.gain.setValueAtTime(0,tc);ng.gain.linearRampToValueAtTime(.5*e.vel,tc+.02);ng.gain.setValueAtTime(.5*e.vel,tc+c.t-.02);ng.gain.linearRampToValueAtTime(0,tc+c.t)}
-   if(c.burst){const bt=tc+c.t-.015;ng.gain.setValueAtTime(0,bt);ng.gain.linearRampToValueAtTime(.7*e.vel,bt+.003);ng.gain.setTargetAtTime(0,bt+.004,c.asp?.025:.008)}
+  if(c.hiss||c.burst){const n=ctx.createBufferSource();n.buffer=nb;const hf=ctx.createBiquadFilter();hf.type='bandpass';hf.frequency.value=Math.min(4500,(c.hiss||c.burst))*(fs>1?1.05:1);hf.Q.value=c.hiss?1.2:.8;const ng=ctx.createGain();
+   if(c.hiss){ng.gain.setValueAtTime(0,tc);ng.gain.linearRampToValueAtTime(.18*e.vel,tc+.025);ng.gain.setValueAtTime(.18*e.vel,tc+c.t-.02);ng.gain.linearRampToValueAtTime(0,tc+c.t)}
+   if(c.burst){const bt=tc+c.t-.015;ng.gain.setValueAtTime(0,bt);ng.gain.linearRampToValueAtTime(.12*e.vel,bt+.006);ng.gain.setTargetAtTime(0,bt+.007,c.asp?.02:.006)}
    n.connect(hf).connect(ng).connect(out);n.start(tc,Math.random());n.stop(tc+c.t+.12)}
   tc+=c.t;
  }
@@ -1459,7 +1459,7 @@ Return JSON only:
  "random":{"count":0-64,"nRange":[-12,24],"len":0.1-2}  optional: extra randomly placed hits (rain, crackle, sparkles)
 }]}
 Voice: for any singing, humming, choir, "ля-ля-ля", a sung word or a little song, use a voice layer: child voice = voice child, octave 1 (around C4-C5); female octave 1; male octave 0. Write a simple catchy original melody with one syllable per note (split words into syllables: "де-воч-ка"), each note 1-4 steps, small steps between notes; vel 0.8-1. Keep consonants simple (л, м, н, д, б, т, с); vowels а о у э и ы are clear. Use ONLY the voice layer(s): no pad, no beat, no bass, no drone, no background, no extra effects layers, unless the user explicitly asks for music under the voice. Never use lyrics of existing songs — invent your own words or use la-la.
-STRICT RULE: build only what the user literally asked for. Never add accompaniment, background beds, ambience, pads, drums or extra decorative layers they did not mention. Extra layers are allowed only when they are parts of that same single sound (e.g. a kick's click). Keep reverb/delay low unless asked.
+STRICT RULE: build only what the user literally asked for. Never add accompaniment, background beds, ambience, pads, drums or extra decorative layers they did not mention. Extra layers are allowed only when they are parts of that same single sound (e.g. a kick's click). Keep reverb low and delay at 0 unless asked. For voice layers never use delay or crush unless asked, and avoid syllables full of т/к/п/с/ш unless the words need them (they add noisy clicks); prefer л, м, н, д, в, й and open vowels.
 Steps are 16th notes. For a one-shot, set loop false, bars 1 and put events at step 0 (len = how long the note is held). Keep total level sane (sum of vol around 2). Use the user's tempo/key if given. Make it musical and genuinely close to the description.`;
 
 function fapply(r){
@@ -1582,6 +1582,7 @@ async function fask(modify,extra){
   const r=cfg.ai?await llm(prompt,false):freeDesign(t,kind);
   if(!r||!Array.isArray(r.layers)||!r.layers.length)throw{code:'bad'};
   if(Array.isArray(r.layers)&&r.layers.some(x=>x&&x.src==='voice')&&!/музык|аккомпан|бит|барабан|бас|пэд|пад|под\s|фон|минус|аранж|с\s+(синт|гитар|пианино)/i.test(t))r.layers=r.layers.filter(x=>x&&x.src==='voice');
+  if(Array.isArray(r.layers))r.layers.forEach(x=>{if(x&&x.src==='voice'){x.fx=x.fx||{};if(!/эхо|дилей|delay|повтор/i.test(t))x.fx.delay=0;if(!/лоуфай|лофай|lofi|ретро|робот|8.?бит/i.test(t))x.fx.crush=0;if(!/ревер|зал|храм|пещер|эхо|простор/i.test(t))x.fx.reverb=Math.min(x.fx.reverb||0,.2)}});
   if(kind!=='loop'){r.loop=false;if(!(r.layers||[]).some(x=>x&&x.src==='voice'))r.bars=1}else r.loop=true;P=fapply(r);fshow();$('#fst').textContent=P.note;buf=await frender();fwaveDraw(buf);fplay();
  }catch(e){$('#fst').textContent=e?.code==='bad'?'Claude вернул что-то не то, попробуй ещё раз.':llmErr(e)}
  [go,$('#fmod'),$('#fvar')].forEach(b=>b.disabled=false);
