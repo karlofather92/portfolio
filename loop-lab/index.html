@@ -159,7 +159,7 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 <h1>Генератор <span>лупов</span></h1>
 <div class="tr">
 <button class="play" id="play" aria-pressed="false" aria-label="Играть">▶</button>
-<label class="num">BPM<input id="bpm" type="number" min="60" max="200" value="124"></label>
+<label class="num">BPM<input id="bpm" type="number" min="60" max="240" value="124"></label>
 <label class="num">Тактов<select id="bars"><option>1</option><option selected>2</option><option>4</option></select></label>
 <label class="num">Свинг %<input id="swing" type="number" min="0" max="60" value="0"></label>
 <label class="num">Тон<select id="key"></select></label>
@@ -575,7 +575,7 @@ $('#seq').onpointerdown=e=>{const b=e.target.closest('button');if(!b||!b.dataset
 $('#seq').onpointerup=$('#seq').onpointerleave=()=>clearTimeout(lp);
 
 $('#knobs').oninput=e=>{const el=e.target;if(!el.dataset.k)return;const t=el.dataset.t,k=el.dataset.k;S[t][k]=el.tagName==='SELECT'?el.value:+el.value;if(el.nextElementSibling&&el.tagName!=='SELECT')el.nextElementSibling.textContent=fmt(+el.value);update()};
-$('#bpm').onchange=()=>{S.bpm=clamp($('#bpm').value,60,200);update()};
+$('#bpm').onchange=()=>{S.bpm=clamp($('#bpm').value,60,240);update()};
 $('#bars').onchange=()=>{S.bars=+$('#bars').value;update()};
 $('#swing').onchange=()=>{S.swing=clamp($('#swing').value,0,60)/100;update()};
 $('#key').onchange=()=>{S.key=$('#key').value;drawSeq();update()};
@@ -722,7 +722,7 @@ const OFF={
 };
 function offline(n){const o=OFF[n];if(!o)return;for(const k of ['bpm','key','swing'])S[k]=o[k]??(k==='swing'?0:S[k]);for(const t of TR)Object.assign(S[t.id],o[t.id]);drawAll();if(!playing)start();else update()}
 const SCHEMA=`JSON shape (all fields required):
-{"bpm":60-200,"bars":1|2|4,"swing":0-0.6,"key":one of ${JSON.stringify(KEYS)},
+{"bpm":60-240,"bars":1|2|4,"swing":0-0.6,"key":one of ${JSON.stringify(KEYS)},
 "kick":{"vol":0-1,"p0":60-400 start pitch Hz,"p1":30-90 body pitch Hz,"pdec":0.01-0.3 pitch drop sec,"dec":0.08-1.6 tail sec (808 long = 1+),"drive":0-1,"click":0-1,"pat":[16 ints 0/1]},
 "snare":{"vol":0-1,"mode":"snare"|"clap","tone":100-400,"noise":0-1,"dec":0.05-0.8,"hp":100-4000,"pat":[16 ints 0/1]},
 "hat":{"vol":0-1,"dec":0.01-0.2 closed,"open":0.1-0.8,"hp":3000-12000 brightness,"pat":[16 ints: 0 off,1 closed,2 open]},
@@ -732,7 +732,7 @@ Patterns are one bar of 16th notes (step 0 = beat 1, step 4 = beat 2...). Mute a
 function apply(r){
  const n=(o,k,a,b)=>{if(o&&o[k]!==undefined)return clamp(o[k],a,b)};
  const set=(t,k,a,b)=>{const v=n(r[t],k,a,b);if(v!==undefined)S[t][k]=v};
- if(r.bpm)S.bpm=clamp(r.bpm,60,200);if([1,2,4].includes(+r.bars))S.bars=+r.bars;if(r.swing!==undefined)S.swing=clamp(r.swing,0,.6);if(KEYS.includes(r.key))S.key=r.key;
+ if(r.bpm)S.bpm=clamp(r.bpm,60,240);if([1,2,4].includes(+r.bars))S.bars=+r.bars;if(r.swing!==undefined)S.swing=clamp(r.swing,0,.6);if(KEYS.includes(r.key))S.key=r.key;
  for(const t of TR){const d=r[t.id];if(!d)continue;
   for(const k of KN[t.id]){if(Array.isArray(k[2])){if(k[2].includes(d[k[0]]))S[t.id][k[0]]=d[k[0]]}else set(t.id,k[0],k[2],k[3])}
   if(Array.isArray(d.pat)&&d.pat.length>=16){S[t.id].pat=d.pat.slice(0,16).map(v=>t.id==='bass'?(v===null||v===undefined||v===''?null:clamp(Math.round(v),0,12)):t.id==='hat'?clamp(Math.round(v),0,2):(v?1:0))}}
