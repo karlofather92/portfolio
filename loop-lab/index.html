@@ -37,6 +37,7 @@ nav .ai.on{background:var(--s);color:#111}
 <a class="tab" href="#search" data-tab="search">Поиск</a>
 <a class="tab" href="#gen" data-tab="gen">Генератор</a>
 <a class="tab" href="#mono" data-tab="mono">monologue</a>
+<a class="tab" href="#clone" data-tab="clone">Клон кика</a>
 <button class="gear" id="gear" aria-label="Настройки">⚙ <span class="ai" id="aiBadge">ИИ выкл</span></button>
 </div></nav>
 
@@ -236,6 +237,59 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 </section>
 
 </main>
+<main id="v-clone" hidden>
+<style>
+.ch{padding:20px 0 6px}
+.ch h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+.ch h1 span{color:var(--k)}
+.ch p{color:var(--mut);margin:6px 0 0;max-width:70ch}
+.crec{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.crec .big{min-height:64px;padding:0 28px;border-radius:32px;border:0;background:var(--k);color:#111;font-weight:700;font-size:18px}
+.crec .big.on{background:var(--ink)}
+.crec label.file{min-height:52px;padding:0 20px;border-radius:26px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;cursor:pointer}
+.crec input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.cst{color:var(--mut);font-size:14px;margin:10px 0 0;min-height:22px}
+.cwave{height:110px;width:100%;display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-top:14px}
+.cres{margin:14px 0 40px}
+.cab{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.cab button{min-height:52px;padding:0 20px;border-radius:26px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.cab .a{background:#2a2a2a}
+.cab .b{background:var(--k);color:#111;border:0}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.ccard{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--k);border-radius:14px;padding:12px 14px}
+.ccard h2{font-size:15px;font-weight:600;margin-bottom:8px}
+.ccard label{display:grid;grid-template-columns:110px minmax(0,1fr) 56px;gap:8px;align-items:center;font-size:13px;color:var(--mut);min-height:40px}
+.ccard input[type=range]{width:100%;accent-color:var(--k)}
+.ccard output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.ccard p{font-size:14px;color:var(--mut);margin:4px 0}
+.ccard b{color:var(--ink)}
+</style>
+<div class="wrap">
+<div class="ch">
+<h1>Клон <span>кика</span></h1>
+<p>Включи трек рядом с iPad (лучше громко, на колонке), нажми «Записать» и дай поиграть 6–10 секунд. Сайт найдёт удары бочки, усреднит их, измерит характер звука и соберёт похожий кик. Можно и загрузить готовый аудиофайл.</p>
+<div class="crec">
+<button class="big" id="crec">🎙 Записать</button>
+<label class="file">Загрузить файл<input type="file" id="cfile" accept="audio/*"></label>
+</div>
+<div class="cst" id="cst"></div>
+<canvas class="cwave" id="cwave" hidden></canvas>
+</div>
+<div class="cres" id="cres" hidden>
+<div class="cab">
+<button class="a" id="cA">▶ Оригинал</button>
+<button class="b" id="cB">▶ Копия</button>
+<button id="cAB">▶ По очереди</button>
+<button id="cdl">Скачать WAV</button>
+<button id="cgen">В генератор</button>
+</div>
+<div class="cgrid">
+<div class="ccard"><h2>Что я услышал</h2><div id="cinfo"></div></div>
+<div class="ccard"><h2>Подкрути копию</h2><div id="cknobs"></div></div>
+</div>
+</div>
+</div>
+</main>
 <main id="v-mono" hidden>
 <style>
 .mh{padding:20px 0 6px}
@@ -362,7 +416,7 @@ function llmErr(e){return e?.code==='badkey'?'Ключ Anthropic не подош
 
 function saveBlob(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 
-function show(){const t=['#gen','#mono'].includes(location.hash)?location.hash.slice(1):'search';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';$('#v-mono').hidden=t!=='mono';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+function show(){const t=['#gen','#mono','#clone'].includes(location.hash)?location.hash.slice(1):'search';$('#v-clone').hidden=t!=='clone';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';$('#v-mono').hidden=t!=='mono';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',show);
 
 const SR_=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -764,6 +818,7 @@ $('#rnd').onclick=()=>{if(!cfg.ai){const k=Object.keys(OFF),n=k[Math.floor(Math.
 
 drawAll();
 mic($('#gmic'),$('#txt'));
+window.__genSetKick=(k,bpm)=>{Object.assign(S.kick,k);if(bpm)S.bpm=Math.round(bpm);drawAll();if(!playing)start();else update()};
 }
 
 
@@ -1038,6 +1093,138 @@ const MEX=['эсид бас ля минор 130 со слайдами','тёмн
 $('#mex').innerHTML=MEX.map(e=>`<button>${esc(e)}</button>`).join('');
 $('#mex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mq').value=b.textContent;go(false)};
 mic($('#mmic'),$('#mq'));
+}
+
+
+/* ---------- kick cloner: record -> detect kicks -> average -> analyse -> resynth ---------- */
+{
+let cac=null,rec=null,chunks=[],tmr=0,recBuf=null,tpl=null,K=null,cSR=44100,hits=[],copyBuf=null,cur=null;
+const gctx=()=>cac||(cac=new (window.AudioContext||window.webkitAudioContext)());
+const cst=t=>$('#cst').textContent=t;
+const KN=[['p0','Старт тона',40,800,1,'Гц'],['p1','Тон тела',28,140,1,'Гц'],['pdec','Спад тона',.005,.3,.001,'с'],['dec','Хвост',.05,2,.01,'с'],['drive','Дисторшн',0,1,.01,''],['click','Щелчок',0,1,.01,''],['tone','Яркость',200,12000,10,'Гц']];
+const fm=(v,u)=>(u==='с'?(+v).toFixed(3):Math.abs(v)>=10?Math.round(v):(+v).toFixed(2))+(u?' '+u:'');
+
+const CTc=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function czip(name,data){const nm=new TextEncoder().encode(name);let cr=0xFFFFFFFF;for(let i=0;i<data.length;i++)cr=CTc[(cr^data[i])&255]^(cr>>>8);cr=(cr^0xFFFFFFFF)>>>0;const sz=data.length;
+ const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint32(14,cr,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+ const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint32(16,cr,true);e.setUint32(20,sz,true);e.setUint32(24,sz,true);e.setUint16(28,nm.length,true);
+ const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,1,true);z.setUint16(10,1,true);z.setUint32(12,46+nm.length,true);z.setUint32(16,30+nm.length+sz,true);
+ return new Blob([new Uint8Array(h.buffer),nm,data,new Uint8Array(e.buffer),nm,new Uint8Array(z.buffer)])}
+/* filters via offline context */
+async function filt(data,sr,specs){
+ const ctx=new OfflineAudioContext(1,data.length,sr),b=ctx.createBuffer(1,data.length,sr);b.getChannelData(0).set(data);
+ const s=ctx.createBufferSource();s.buffer=b;let n=s;
+ for(const [type,f] of specs){const q=ctx.createBiquadFilter();q.type=type;q.frequency.value=f;q.Q.value=.707;n.connect(q);n=q}
+ n.connect(ctx.destination);s.start();return (await ctx.startRendering()).getChannelData(0);
+}
+const rms=(a,i0,n)=>{let s=0,c=0;for(let i=Math.max(0,i0);i<Math.min(a.length,i0+n);i++){s+=a[i]*a[i];c++}return c?Math.sqrt(s/c):0};
+
+async function analyse(buf){
+ cSR=buf.sampleRate;const N=buf.length,m=new Float32Array(N);
+ for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<N;i++)m[i]+=d[i]/buf.numberOfChannels}
+ cst('Ищу удары бочки…');
+ const low=await filt(m,cSR,[['lowpass',150],['lowpass',150]]);
+ const hop=256,F=Math.floor(N/hop),env=new Float32Array(F);for(let f=0;f<F;f++)env[f]=rms(low,f*hop,hop*2);
+ const nov=new Float32Array(F);for(let f=1;f<F;f++)nov[f]=Math.max(0,env[f]-env[f-1]);
+ let mu=0,sd=0;for(const v of nov)mu+=v;mu/=F;for(const v of nov)sd+=(v-mu)**2;sd=Math.sqrt(sd/F);
+ const th=mu+1.5*sd,minGap=Math.round(.17*cSR/hop),cand=[];
+ for(let f=4;f<F-4;f++){if(nov[f]<th)continue;let pk=true;for(let j=-4;j<=4;j++)if(nov[f+j]>nov[f])pk=false;if(pk)cand.push(f)}
+ hits=[];for(const f of cand){if(hits.length&&f-hits[hits.length-1].f<minGap){if(nov[f]>hits[hits.length-1].v)hits[hits.length-1]={f,v:nov[f]};continue}hits.push({f,v:nov[f]})}
+ // keep hits that are strong in the low band
+ const peakEnv=h=>Math.max(...env.slice(h.f,h.f+6));
+ if(hits.length){const pe=hits.map(peakEnv),mx=Math.max(...pe);hits=hits.filter((h,i)=>pe[i]>mx*.45)}
+ // refine onset sample
+ const on=hits.map(h=>{let s=h.f*hop;const lvl=peakEnv(h)*.12;for(let i=s;i>Math.max(0,s-cSR*.03);i-=16){if(Math.abs(low[i])<lvl){s=i;break}}return Math.max(0,s-Math.round(cSR*.002))});
+ let L=Math.round(cSR*.6);
+ if(on.length>2){const iois=on.slice(1).map((v,i)=>v-on[i]).sort((a,b)=>a-b);L=Math.min(L,Math.round(iois[iois.length>>1]*.95))}
+ if(!on.length){let mx=0,at=0;for(let i=0;i<N;i++)if(Math.abs(low[i])>mx){mx=Math.abs(low[i]);at=i}on.push(Math.max(0,at-Math.round(cSR*.01)))}
+ let use=on.slice(0,24);
+ let refS=use[0];if(use.length>1){let ri=0,rv=0;use.forEach((u,i)=>{const v=rms(low,u,2048);if(v>rv){rv=v;ri=i}});const ref=use[ri];refS=ref;const W2=Math.min(4096,Math.round(cSR*.08)),R=Math.round(cSR*.006);
+  use=use.map(u=>{let best=-1e9,bl=0;for(let lag=-R;lag<=R;lag+=2){const st=u+lag;if(st<0||st+W2>N)continue;let d=0;for(let i=0;i<W2;i+=2)d+=low[ref+i]*low[st+i];if(d>best){best=d;bl=lag}}return u+bl})}
+ tpl=new Float32Array(L);let cnt=0;
+ for(const s of use){if(s+L>N)continue;let pk=0;for(let i=0;i<L;i++)pk=Math.max(pk,Math.abs(m[s+i]));if(!pk)continue;for(let i=0;i<L;i++)tpl[i]+=m[s+i]/pk;cnt++}
+ if(!cnt){for(let i=0;i<Math.min(L,N-use[0]);i++)tpl[i]=m[use[0]+i];cnt=1}
+ let pk=0;for(let i=0;i<L;i++){tpl[i]/=cnt;pk=Math.max(pk,Math.abs(tpl[i]))}for(let i=0;i<L;i++)tpl[i]/=pk||1;
+ let bpm=null;if(on.length>3){const iois=on.slice(1).map((v,i)=>(v-on[i])/cSR).filter(x=>x>.18&&x<1.5).sort((a,b)=>a-b);if(iois.length){bpm=60/iois[iois.length>>1];while(bpm<100)bpm*=2;while(bpm>240)bpm/=2}}
+ drawRec(m,on);
+ cst('Меряю звук…');
+ // features
+ const tl=await filt(tpl,cSR,[['lowpass',400],['lowpass',400]]);
+ const fr=Math.round(cSR*.005),E=[];for(let i=0;i<L;i+=fr)E.push(rms(tl,i,fr));
+ const pkI=E.indexOf(Math.max(...E));let dec=L/cSR;for(let i=pkI;i<E.length;i++)if(E[i]<E[pkI]*.035){dec=i*fr/cSR;break}
+ const f0s=[];const W=Math.round(cSR*.05);
+ for(let t=0;t<Math.min(L-W,cSR*.35);t+=Math.round(cSR*.004)){
+  const minL=Math.round(cSR/420),maxL=Math.min(W-200,Math.round(cSR/30));
+  let e0=0;for(let i=0;i<W;i++)e0+=tl[t+i]*tl[t+i];if(e0<1e-6)break;
+  let dip=false,best=0,bl=0;
+  for(let lag=minL;lag<=maxL;lag+=2){let s=0,e1=0,e2=0;for(let i=0;i<W-lag;i+=2){const a=tl[t+i],b=tl[t+i+lag];s+=a*b;e1+=a*a;e2+=b*b}const r=s/Math.sqrt(e1*e2+1e-12);
+   if(!dip){if(r<.2)dip=true;continue}if(r>best){best=r;bl=lag}}
+  if(best>.6&&bl)f0s.push({t:(t+W/2)/cSR,f:cSR/bl})}
+ const med=a=>{const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]};
+ let pStart=f0s.length?med(f0s.slice(0,3).map(x=>x.f)):120,body=f0s.filter(x=>x.t>.1&&x.t<.32),pEnd=body.length?med(body.map(x=>x.f)):(f0s.length?f0s[f0s.length-1].f:50);
+ if(pStart<pEnd)pStart=pEnd*1.5;
+ const target=pEnd+(pStart-pEnd)*.37;let pdec=.04;for(const x of f0s)if(x.f<=target){pdec=Math.max(.005,x.t-.015);break}
+ const hi=await filt(tpl,cSR,[['highpass',2500],['highpass',2500]]),mid=await filt(tpl,cSR,[['highpass',250],['lowpass',3000]]);
+ const clickR=rms(hi,0,Math.round(cSR*.008))/(rms(tl,0,Math.round(cSR*.03))+1e-6);
+ const midR=rms(mid,Math.round(cSR*.02),Math.round(cSR*.13))/(rms(tl,Math.round(cSR*.02),Math.round(cSR*.13))+1e-6);
+ const hiR=rms(hi,Math.round(cSR*.01),Math.round(cSR*.1))/(rms(tl,Math.round(cSR*.01),Math.round(cSR*.1))+1e-6);
+ const tw=await filt(m.slice(refS,Math.min(N,refS+L)),cSR,[['lowpass',1500]]);const cw=Math.round(cSR*.04);let cs=0,cn=0;for(let i0=Math.round(cSR*.015);i0+cw<Math.min(L,Math.round(cSR*.15));i0+=cw){let pk=0,ss=0;for(let i=i0;i<i0+cw;i++){const v=Math.abs(tw[i]);if(v>pk)pk=v;ss+=v*v}if(ss>0){cs+=pk/Math.sqrt(ss/cw);cn++}}const crest=cn?cs/cn:1.41;
+ const drv=Math.max((1.38-crest)/.3,(midR-.12)*1.6);
+ K={p0:Math.min(800,Math.max(40,pStart*2)),p1:Math.min(140,Math.max(28,pEnd)),pdec:Math.min(.3,pdec*.8),dec:Math.min(2,Math.max(.05,dec)),drive:Math.min(1,Math.max(0,drv)),click:Math.min(1,clickR*2.2),tone:Math.min(12000,Math.max(300,800+hiR*14000))};
+ K.meta={hits:cnt,bpm,pStart,pEnd,dec,midR,clickR,hiR,crest};
+ await resynth();showRes();
+ cst(`Готово: усреднил ${cnt} ${(cnt%10===1&&cnt%100!==11)?'удар':(cnt%10>=2&&cnt%10<=4&&(cnt%100<12||cnt%100>14))?'удара':'ударов'}. Сравни «Оригинал» и «Копию» и подкрути ручки.`);
+}
+
+async function synth(k,sr=44100){
+ const len=Math.ceil((k.dec*1.3+.05)*sr),ctx=new OfflineAudioContext(1,len,sr);
+ const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
+ o.frequency.setValueAtTime(k.p0,0);o.frequency.setTargetAtTime(k.p1,.001,Math.max(.002,k.pdec/1.5));
+ g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,.0015);g.gain.setTargetAtTime(0,.0015,k.dec/3.45);
+ const ws=ctx.createWaveShaper(),n=4096,c=new Float32Array(n),kk=k.drive*70;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=kk?Math.tanh(x*(1+kk))/Math.tanh(1+kk):x}ws.curve=c;ws.oversample='4x';
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=k.tone;lp.Q.value=.7;
+ o.connect(g).connect(ws).connect(lp).connect(ctx.destination);o.start(0);o.stop(len/sr);
+ if(k.click>0){const nb=ctx.createBuffer(1,Math.round(sr*.02),sr),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const ns=ctx.createBufferSource();ns.buffer=nb;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const cg=ctx.createGain();cg.gain.setValueAtTime(k.click*.9,0);cg.gain.setTargetAtTime(0,.001,.004);ns.connect(hp).connect(cg).connect(ctx.destination);ns.start(0)}
+ const b=await ctx.startRendering(),dd=b.getChannelData(0);let pk=0;for(const v of dd)pk=Math.max(pk,Math.abs(v));if(pk)for(let i=0;i<dd.length;i++)dd[i]*=.89/pk;return b;
+}
+async function resynth(){copyBuf=await synth(K)}
+function showRes(){
+ $('#cres').hidden=false;const M=K.meta;
+ const words=[M.pEnd<45?'очень низкая':M.pEnd<60?'низкая':M.pEnd<80?'средняя':'высокая',M.dec>.6?'длинный хвост':M.dec>.3?'средний хвост':'короткая',K.drive>.6?'сильно перегружена':K.drive>.25?'с грязью':'чистая',K.click>.5?'с ярким щелчком':K.click>.2?'с небольшим щелчком':'мягкая атака'];
+ $('#cinfo').innerHTML=`<p>Бочка: <b>${esc(words.join(', '))}</b>.</p><p>Тон падает с ~${Math.round(K.p0)} до ~${Math.round(M.pEnd)} Гц, хвост ~${M.dec.toFixed(2)} с.</p>${M.bpm?`<p>Темп трека примерно <b>${Math.round(M.bpm)} BPM</b>.</p>`:''}<p>Ударов найдено: ${M.hits}. Если копия совсем мимо, запиши кусок, где бочка звучит громче всего остального.</p>`;
+ $('#cknobs').innerHTML=KN.map(([k,n,a,b,s,u])=>`<label>${n}<input type="range" data-k="${k}" min="${a}" max="${b}" step="${s}" value="${K[k]}"><output>${fm(K[k],u)}</output></label>`).join('');
+}
+let kt=0;
+$('#cknobs').oninput=e=>{const r=e.target.closest('input');if(!r)return;K[r.dataset.k]=+r.value;const u=KN.find(x=>x[0]===r.dataset.k)[5];r.nextElementSibling.textContent=fm(r.value,u);clearTimeout(kt);kt=setTimeout(async()=>{await resynth();playB(copyBuf)},180)};
+
+function playB(b,when=0){const ctx=gctx();ctx.resume();if(cur){try{cur.stop()}catch{}}const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(ctx.currentTime+when);cur=s;return s}
+function tplBuf(){const b=gctx().createBuffer(1,tpl.length,cSR);b.getChannelData(0).set(tpl);return b}
+$('#cA').onclick=()=>tpl&&playB(tplBuf());
+$('#cB').onclick=()=>copyBuf&&playB(copyBuf);
+$('#cAB').onclick=()=>{if(!tpl||!copyBuf)return;const ctx=gctx();ctx.resume();const a=ctx.createBufferSource();a.buffer=tplBuf();a.connect(ctx.destination);a.start();const b=ctx.createBufferSource();b.buffer=copyBuf;b.connect(ctx.destination);b.start(ctx.currentTime+Math.max(.7,tpl.length/cSR+.15))};
+function monoWav(b){const n=b.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);let p=0;const w=x=>{for(const c of x)v.setUint8(p++,c.charCodeAt(0))},u32=x=>{v.setUint32(p,x,true);p+=4},u16=x=>{v.setUint16(p,x,true);p+=2};
+ w('RIFF');u32(36+n*2);w('WAVE');w('fmt ');u32(16);u16(1);u16(1);u32(b.sampleRate);u32(b.sampleRate*2);u16(2);u16(16);w('data');u32(n*2);const d=b.getChannelData(0);for(let i=0;i<n;i++){v.setInt16(p,Math.round(Math.max(-1,Math.min(1,d[i]))*32767),true);p+=2}return new Uint8Array(ab)}
+$('#cdl').onclick=async()=>{if(!copyBuf)return;const bt=$('#cdl'),o=bt.textContent;const data=monoWav(copyBuf),name='kick_clone.wav';
+ try{if(typeof _dl!=='undefined')await saveBlob('kick_clone.zip',czip(name,data));else saveBlob(name,new Blob([data],{type:'audio/wav'}));bt.textContent='Готово'}catch(e){bt.textContent=e&&e.code==='declined'?'Отменено':'Не вышло'}setTimeout(()=>bt.textContent=o,1500)};
+$('#cgen').onclick=()=>{if(!K||!window.__genSetKick)return;window.__genSetKick({p0:Math.round(Math.min(400,K.p0)),p1:Math.round(Math.min(90,Math.max(30,K.p1))),pdec:Math.min(.3,Math.max(.01,K.pdec)),dec:Math.min(1.6,Math.max(.08,K.dec)),drive:K.drive,click:K.click},K.meta.bpm);location.hash='#gen'};
+
+function drawRec(m,on){const cv=$('#cwave');cv.hidden=false;const w=cv.width=cv.clientWidth*2,h=cv.height=220,x=cv.getContext('2d');x.clearRect(0,0,w,h);x.fillStyle='#8f8b82';const st=Math.max(1,Math.floor(m.length/w));
+ for(let i=0;i<w;i++){let mx=0;for(let j=0;j<st;j++)mx=Math.max(mx,Math.abs(m[i*st+j]||0));x.fillRect(i,h/2-mx*h/2,1,Math.max(1,mx*h))}
+ x.fillStyle='#ff5a1f';for(const s of on)x.fillRect(s/m.length*w,0,3,h)}
+
+async function loadBuf(ab){try{const b=await gctx().decodeAudioData(ab);recBuf=b;await analyse(b)}catch(e){cst('Не смог прочитать звук. Попробуй другой файл или запиши ещё раз.')}}
+$('#cfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;cst('Читаю файл…');loadBuf(await f.arrayBuffer())};
+$('#crec').onclick=async()=>{
+ const b=$('#crec');
+ if(rec){rec.stop();return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){cst('Микрофон тут недоступен. Загрузи аудиофайл или открой GitHub-версию сайта.');return}
+ try{gctx().resume();const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(tmr);rec=null;b.classList.remove('on');b.textContent='🎙 Записать';cst('Обрабатываю запись…');loadBuf(await new Blob(chunks,{type:chunks[0]?.type||'audio/mp4'}).arrayBuffer())};
+  rec.start();b.classList.add('on');let t=0;cst('Запись… 0 с (дай 6–10 секунд)');tmr=setInterval(()=>{t++;b.textContent='■ Стоп ('+t+' с)';cst('Запись… '+t+' с');if(t>=12)rec&&rec.stop()},1000);b.textContent='■ Стоп (0 с)';
+ }catch(e){rec=null;cst('Нет доступа к микрофону. Разреши его в настройках браузера или загрузи аудиофайл.')}
+};
 }
 
 drawSettings();show();
