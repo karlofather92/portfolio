@@ -282,7 +282,9 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 <button class="a" id="cA">▶ Оригинал</button>
 <button class="b" id="cB">▶ Копия</button>
 <button id="cAB">▶ По очереди</button>
-<button id="cdl">Скачать WAV</button>
+<button id="cdl">Скачать копию</button>
+<button id="cdlo">Скачать оригинал</button>
+<button id="cmatch" aria-pressed="true">Точный режим: вкл</button>
 <button id="cgen">В генератор</button>
 <button class="svb" id="svClone">★ В библиотеку</button>
 </div>
@@ -1135,7 +1137,7 @@ window.__mono={get:()=>M?JSON.parse(JSON.stringify(M)):null,set:async m=>{if(pla
 
 /* ---------- kick cloner: record -> detect kicks -> average -> analyse -> resynth ---------- */
 {
-let cac=null,rec=null,chunks=[],tmr=0,recBuf=null,tpl=null,K=null,cSR=44100,hits=[],copyBuf=null,cur=null;
+let cSR0=44100,cac=null,rec=null,chunks=[],tmr=0,recBuf=null,tpl=null,K=null,cSR=44100,hits=[],copyBuf=null,cur=null;
 const gctx=()=>cac||(cac=new (window.AudioContext||window.webkitAudioContext)());
 const cst=t=>$('#cst').textContent=t;
 const KN=[['p0','Старт тона',40,800,1,'Гц'],['p1','Тон тела',28,140,1,'Гц'],['pdec','Спад тона',.005,.3,.001,'с'],['dec','Хвост',.05,2,.01,'с'],['drive','Дисторшн',0,1,.01,''],['click','Щелчок',0,1,.01,''],['tone','Яркость',200,12000,10,'Гц']];
@@ -1209,21 +1211,49 @@ async function analyse(buf){
  const drv=Math.max((1.38-crest)/.3,(midR-.12)*1.6);
  K={p0:Math.min(800,Math.max(40,pStart*2)),p1:Math.min(140,Math.max(28,pEnd)),pdec:Math.min(.3,pdec*.8),dec:Math.min(2,Math.max(.05,dec)),drive:Math.min(1,Math.max(0,drv)),click:Math.min(1,clickR*2.2),tone:Math.min(12000,Math.max(300,800+hiR*14000))};
  K.meta={hits:cnt,bpm,pStart,pEnd,dec,midR,clickR,hiR,crest};
- await resynth();showRes();
+ {const pc=f0s.filter(x=>x.f<600).map(x=>[+x.t.toFixed(4),+x.f.toFixed(1)]);const Es=[],w2=Math.round(cSR*.025);for(let i=0;i<E.length;i++){const c0=i*fr;Es.push(i<2?rms(tpl,c0,fr):rms(tpl,c0-(w2>>1),w2))}const ec=[],emx=Math.max(...Es)||1;for(let i=0;i<Es.length;i++)ec.push(+(Es[i]/emx).toFixed(4));
+  K.curve={pitch:pc,env:ec,fr:fr/cSR};K.ref={p0:K.p0,p1:K.p1,pdec:K.pdec,dec:K.dec};K.match=true;}
+ cSR0=cSR;
+ await matchEQ();await resynth();showRes();
  cst(`Готово: усреднил ${cnt} ${(cnt%10===1&&cnt%100!==11)?'удар':(cnt%10>=2&&cnt%10<=4&&(cnt%100<12||cnt%100>14))?'удара':'ударов'}. Сравни «Оригинал» и «Копию» и подкрути ручки.`);
 }
 
-async function synth(k,sr=44100){
+async function synthRaw(k,sr,eq){
  const len=Math.ceil((k.dec*1.3+.05)*sr),ctx=new OfflineAudioContext(1,len,sr);
  const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
- o.frequency.setValueAtTime(k.p0,0);o.frequency.setTargetAtTime(k.p1,.001,Math.max(.002,k.pdec/1.5));
- g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,.0015);g.gain.setTargetAtTime(0,.0015,k.dec/3.45);
- const ws=ctx.createWaveShaper(),n=4096,c=new Float32Array(n),kk=k.drive*70;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=kk?Math.tanh(x*(1+kk))/Math.tanh(1+kk):x}ws.curve=c;ws.oversample='4x';
+ const C=k.match&&k.curve&&k.ref,tS=C&&k.ref.pdec?k.pdec/k.ref.pdec:1,dS=C&&k.ref.dec?k.dec/k.ref.dec:1;
+ if(C&&k.curve.pitch.length>2){
+  const P=k.curve.pitch,dt=.002,n=Math.max(8,Math.ceil(Math.min(k.dec*1.3,.6)/dt)),cv=new Float32Array(n);
+  const r0=k.ref.p0,r1=k.ref.p1,ps=(r0-r1)?(k.p0-k.p1)/(r0-r1):1;
+  for(let i=0;i<n;i++){const t=i*dt/tS;let f;if(t<=P[0][0])f=r0+(P[0][1]-r0)*(t/P[0][0]);else{let j=1;while(j<P.length&&P[j][0]<t)j++;if(j>=P.length)f=P[P.length-1][1];else{const a=P[j-1],b=P[j];f=a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}}
+   cv[i]=Math.max(20,k.p1+(f-r1)*ps)}
+  o.frequency.setValueCurveAtTime(cv,0,n*dt);
+ }else{o.frequency.setValueAtTime(k.p0,0);o.frequency.setTargetAtTime(k.p1,.001,Math.max(.002,k.pdec/1.5))}
+ const g2=ctx.createGain();
+ if(C&&k.curve.env.length>3){
+  const E=k.curve.env,fr=k.curve.fr*dS,n=E.length,cv=new Float32Array(n+1);for(let i=0;i<n;i++)cv[i]=E[i];cv[n]=0;
+  g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,.0015);g.gain.setTargetAtTime(.25,.0015,k.dec/2);
+  g2.gain.setValueAtTime(0,0);g2.gain.setValueCurveAtTime(cv,.0005,Math.max(.01,(n+1)*fr));
+ }else{g.gain.setValueAtTime(0,0);g.gain.linearRampToValueAtTime(1,.0015);g.gain.setTargetAtTime(0,.0015,k.dec/3.45)}
+ const ws=ctx.createWaveShaper(),N=4096,c=new Float32Array(N),kk=k.drive*70;for(let i=0;i<N;i++){const x=i*2/N-1;c[i]=kk?Math.tanh(x*(1+kk))/Math.tanh(1+kk):x}ws.curve=c;ws.oversample='4x';
  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=k.tone;lp.Q.value=.7;
- o.connect(g).connect(ws).connect(lp).connect(ctx.destination);o.start(0);o.stop(len/sr);
+ lp.connect(g2);let last=g2;
+ if(eq)for(const [f,gdb] of eq){const q=ctx.createBiquadFilter();q.type='peaking';q.frequency.value=f;q.Q.value=1.1;q.gain.value=gdb;last.connect(q);last=q}
+ o.connect(g).connect(ws).connect(lp);last.connect(ctx.destination);o.start(0);o.stop(len/sr);
  if(k.click>0){const nb=ctx.createBuffer(1,Math.round(sr*.02),sr),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   const ns=ctx.createBufferSource();ns.buffer=nb;const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=2500;const cg=ctx.createGain();cg.gain.setValueAtTime(k.click*.9,0);cg.gain.setTargetAtTime(0,.001,.004);ns.connect(hp).connect(cg).connect(ctx.destination);ns.start(0)}
- const b=await ctx.startRendering(),dd=b.getChannelData(0);let pk=0;for(const v of dd)pk=Math.max(pk,Math.abs(v));if(pk)for(let i=0;i<dd.length;i++)dd[i]*=.89/pk;return b;
+ const bb=await ctx.startRendering(),dd=bb.getChannelData(0);let pk=0;for(const v of dd)pk=Math.max(pk,Math.abs(v));if(pk)for(let i=0;i<dd.length;i++)dd[i]*=.89/pk;return bb;
+}
+const BANDS=[125,250,500,1000,2000,4000,8000,12000];
+async function bandE(x,sr){const lo=await filt(x,sr,[['lowpass',100],['lowpass',100]]);let s0=0;for(let i=0;i<lo.length;i++)s0+=lo[i]*lo[i];const out=[s0/lo.length];for(const f of BANDS){const y=await filt(x,sr,[['bandpass',f]]);let s=0;for(let i=0;i<y.length;i++)s+=y[i]*y[i];out.push(s/y.length)}return out}
+async function synth(k,sr=44100){
+ if(!(k.match&&k.eqGains))return synthRaw(k,sr,k.match&&k.eq?k.eq:null);
+ return synthRaw(k,sr,BANDS.map((f,i)=>[f,k.eqGains[i]]));
+}
+async function matchEQ(){
+ if(!tpl||!K)return;K.tone=12000;const b=await synthRaw({...K,match:true},cSR0,null);
+ const ec=await bandE(b.getChannelData(0).slice(0,tpl.length),cSR0),et=await bandE(tpl,cSR0);
+ const r0=10*Math.log10((et[0]+1e-12)/(ec[0]+1e-12));K.eqGains=BANDS.map((f,i)=>{const r=10*Math.log10((et[i+1]+1e-12)/(ec[i+1]+1e-12))-r0;return +Math.max(-18,Math.min(18,r)).toFixed(1)});
 }
 async function resynth(){copyBuf=await synth(K)}
 function showRes(){
@@ -1236,15 +1266,18 @@ let kt=0;
 $('#cknobs').oninput=e=>{const r=e.target.closest('input');if(!r)return;K[r.dataset.k]=+r.value;const u=KN.find(x=>x[0]===r.dataset.k)[5];r.nextElementSibling.textContent=fm(r.value,u);clearTimeout(kt);kt=setTimeout(async()=>{await resynth();playB(copyBuf)},180)};
 
 function playB(b,when=0){const ctx=gctx();ctx.resume();if(cur){try{cur.stop()}catch{}}const s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(ctx.currentTime+when);cur=s;return s}
-function tplBuf(){const b=gctx().createBuffer(1,tpl.length,cSR);b.getChannelData(0).set(tpl);return b}
+function tplBuf(){const b=gctx().createBuffer(1,tpl.length,cSR0);b.getChannelData(0).set(tpl);return b}
 $('#cA').onclick=()=>tpl&&playB(tplBuf());
 $('#cB').onclick=()=>copyBuf&&playB(copyBuf);
 $('#cAB').onclick=()=>{if(!tpl||!copyBuf)return;const ctx=gctx();ctx.resume();const a=ctx.createBufferSource();a.buffer=tplBuf();a.connect(ctx.destination);a.start();const b=ctx.createBufferSource();b.buffer=copyBuf;b.connect(ctx.destination);b.start(ctx.currentTime+Math.max(.7,tpl.length/cSR+.15))};
 function monoWav(b){const n=b.length,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);let p=0;const w=x=>{for(const c of x)v.setUint8(p++,c.charCodeAt(0))},u32=x=>{v.setUint32(p,x,true);p+=4},u16=x=>{v.setUint16(p,x,true);p+=2};
  w('RIFF');u32(36+n*2);w('WAVE');w('fmt ');u32(16);u16(1);u16(1);u32(b.sampleRate);u32(b.sampleRate*2);u16(2);u16(16);w('data');u32(n*2);const d=b.getChannelData(0);for(let i=0;i<n;i++){v.setInt16(p,Math.round(Math.max(-1,Math.min(1,d[i]))*32767),true);p+=2}return new Uint8Array(ab)}
+$('#cmatch').onclick=async()=>{if(!K)return;K.match=!K.match;$('#cmatch').setAttribute('aria-pressed',K.match);$('#cmatch').textContent='Точный режим: '+(K.match?'вкл':'выкл');await resynth();playB(copyBuf)};
+$('#cdlo').onclick=async()=>{if(!tpl)return;const bt=$('#cdlo'),o=bt.textContent;const b=gctx().createBuffer(1,tpl.length,cSR0),d=b.getChannelData(0);d.set(tpl);const F=Math.round(cSR0*.03);for(let i=0;i<F;i++)d[d.length-1-i]*=i/F;const data=monoWav(b),name='kick_original.wav';
+ try{if(typeof _dl!=='undefined')await saveBlob('kick_original.zip',czip(name,data));else saveBlob(name,new Blob([data],{type:'audio/wav'}));bt.textContent='Готово'}catch(e){bt.textContent=e&&e.code==='declined'?'Отменено':'Не вышло'}setTimeout(()=>bt.textContent=o,1500)};
 $('#cdl').onclick=async()=>{if(!copyBuf)return;const bt=$('#cdl'),o=bt.textContent;const data=monoWav(copyBuf),name='kick_clone.wav';
  try{if(typeof _dl!=='undefined')await saveBlob('kick_clone.zip',czip(name,data));else saveBlob(name,new Blob([data],{type:'audio/wav'}));bt.textContent='Готово'}catch(e){bt.textContent=e&&e.code==='declined'?'Отменено':'Не вышло'}setTimeout(()=>bt.textContent=o,1500)};
-window.__clone={get:()=>K?JSON.parse(JSON.stringify(K)):null,synth:k=>synth(k),set:async k=>{K=k;tpl=null;await resynth();showRes()}};
+window.__clone={get:()=>K?JSON.parse(JSON.stringify(K)):null,synth:k=>synth(k),set:async k=>{K=k;tpl=null;await resynth();showRes();$('#cmatch').textContent='Точный режим: '+(K.match?'вкл':'выкл')}};
 $('#cgen').onclick=()=>{if(!K||!window.__genSetKick)return;window.__genSetKick({p0:Math.round(Math.min(400,K.p0)),p1:Math.round(Math.min(90,Math.max(30,K.p1))),pdec:Math.min(.3,Math.max(.01,K.pdec)),dec:Math.min(1.6,Math.max(.08,K.dec)),drive:K.drive,click:K.click},K.meta.bpm);location.hash='#gen'};
 
 function drawRec(m,on){const cv=$('#cwave');cv.hidden=false;const w=cv.width=cv.clientWidth*2,h=cv.height=220,x=cv.getContext('2d');x.clearRect(0,0,w,h);x.fillStyle='#8f8b82';const st=Math.max(1,Math.floor(m.length/w));
