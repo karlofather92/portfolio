@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop Lab</title>
-<meta name="description" content="Поиск сэмплов на Freesound с прослушиванием и генератор лупов по тексту.">
+<meta name="description" content="Поиск сэмплов на Freesound с прослушиванием, генератор лупов по тексту и учитель для Korg monologue.">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#121212;--panel:#1c1c1c;--ink:#efece4;--mut:#8f8b82;--line:#2e2e2e;--k:#ff5a1f;--s:#ffd23f;--h:#3fd0ff;--b:#b18cff}
@@ -36,6 +36,7 @@ nav .ai.on{background:var(--s);color:#111}
 <div class="logo">Loop<span>Lab</span></div>
 <a class="tab" href="#search" data-tab="search">Поиск</a>
 <a class="tab" href="#gen" data-tab="gen">Генератор</a>
+<a class="tab" href="#mono" data-tab="mono">monologue</a>
 <button class="gear" id="gear" aria-label="Настройки">⚙ <span class="ai" id="aiBadge">ИИ выкл</span></button>
 </div></nav>
 
@@ -235,6 +236,95 @@ details.sites summary{cursor:pointer;font-weight:600;min-height:30px}
 </section>
 
 </main>
+<main id="v-mono" hidden>
+<style>
+.mh{padding:20px 0 6px}
+.mh h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+.mh h1 span{color:var(--h)}
+.mh p{color:var(--mut);margin:6px 0 0;max-width:70ch}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:14px}
+.mbox textarea{width:100%;min-height:70px;border:0;background:transparent;font-size:18px;resize:vertical;padding:6px}
+.mbox textarea:focus{outline:none}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.mrow button{min-height:46px;padding:0 18px;border-radius:23px;border:1px solid var(--line);background:#2a2a2a}
+.mrow .main{background:var(--h);color:#111;border:0;font-weight:600}
+.mex{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.mex button{min-height:38px;padding:0 12px;border-radius:19px;border:1px dashed var(--line);background:transparent;color:var(--mut);font-size:14px}
+.mres{margin:18px 0 40px}
+.mtitle{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.mtitle h2{font-size:clamp(20px,3.5vw,28px);font-weight:600}
+.mtitle .tags{display:flex;gap:6px;flex-wrap:wrap}
+.mtitle .tags span{font-size:13px;padding:4px 10px;border-radius:12px;background:#2a2a2a;color:var(--ink)}
+.mplay{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.mplay button{min-height:50px;padding:0 20px;border-radius:25px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.mplay .pp{background:var(--h);color:#111;border:0;min-width:120px}
+.mplay label{display:flex;align-items:center;gap:8px;color:var(--mut);font-size:14px}
+.mplay input[type=range]{width:120px;accent-color:var(--h)}
+.mnote{color:var(--mut);font-size:14px;margin:6px 0 0}
+/* keyboard */
+.kbwrap{overflow-x:auto;padding-bottom:6px}
+.kb25{position:relative;height:170px;min-width:600px;margin-top:8px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.kb25 .w{position:absolute;top:0;bottom:0;border:1px solid #444;border-radius:0 0 8px 8px;background:#f1efe9;color:#222;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;padding-bottom:6px;cursor:pointer}
+.kb25 .b{position:absolute;top:0;height:60%;border-radius:0 0 6px 6px;background:#1a1a1a;border:1px solid #000;z-index:2;color:#ddd;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:10px;padding-bottom:4px;cursor:pointer}
+.kb25 .use.w{background:#bfeeff}
+.kb25 .use.b{background:#1d6c86}
+.kb25 .root.w{background:#ffe27a}
+.kb25 .root.b{background:#a3861c}
+.kb25 .hit{background:var(--h)!important;color:#111!important}
+.kb25 .n{font-weight:700}
+.kb25 .ix{opacity:.6;font-size:10px}
+/* steps */
+.msteps{display:grid;grid-template-columns:repeat(16,minmax(34px,1fr));gap:4px;min-width:600px;margin-top:12px}
+.msteps div{border-radius:8px;background:#2a2a2a;min-height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:13px;padding:4px 0}
+.msteps div:nth-child(4n+1){outline:1px solid #3a3a3a}
+.msteps .on{background:color-mix(in srgb,var(--h) 70%,#111);color:#111;font-weight:700}
+.msteps .tie{background:color-mix(in srgb,var(--h) 30%,#222)}
+.msteps .now{box-shadow:inset 0 0 0 2px var(--ink)}
+.msteps small{font-size:10px;opacity:.7;font-weight:500}
+.msteps .sl::after{content:"slide ↗";font-size:9px;font-weight:700}
+/* recipe */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin-top:16px}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.mcard h3{margin:0 0 6px;font-family:Unbounded,sans-serif;font-size:13px;font-weight:600;color:var(--h)}
+.ctl{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:46px}
+.ctl svg{width:38px;height:38px}
+.ctl b{font-size:14px}
+.ctl span{font-size:14px;text-align:right}
+.ctl .sw{padding:3px 8px;border-radius:8px;background:#2a2a2a;font-weight:600}
+.howto{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.howto section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.howto h3{margin:0 0 8px;font-family:Unbounded,sans-serif;font-size:15px;font-weight:600}
+.howto ol{margin:0;padding-left:22px}
+.howto li{margin:4px 0}
+.howto kbd{font:600 12px Inter,sans-serif;padding:2px 6px;border-radius:6px;background:#2a2a2a;border:1px solid #3a3a3a;white-space:nowrap}
+.why{color:var(--mut);font-size:14px}
+</style>
+<div class="wrap">
+<div class="mh">
+<h1>Учитель <span>monologue</span></h1>
+<p>Опиши, что хочешь сыграть: стиль, тональность, темп, настроение. Получишь мелодию на 16 шагов, подсветку клавиш на клавиатуре E–E, ручки, которые выставить, и как записать это в секвенсор.</p>
+<div class="mbox">
+<textarea id="mq" placeholder="например: тёмный эсид бас в ля миноре, 130, со слайдами" aria-label="Что сыграть"></textarea>
+<div class="mrow"><button class="mic" id="mmic" hidden aria-label="Надиктовать">🎙</button><button id="mmore" hidden>Ещё вариант</button><button class="main" id="mgo">Покажи</button></div>
+</div>
+<div class="mex" id="mex"></div>
+</div>
+<div class="mres" id="mres" hidden>
+<div class="mtitle"><h2 id="mt"></h2><div class="tags" id="mtags"></div></div>
+<p class="why" id="mwhy"></p>
+<div class="mplay">
+<button class="pp" id="mpp">▶ Слушать</button>
+<button id="measy">Проще</button><button id="mhard">Сложнее</button>
+<label>Темп для разучивания <input type="range" id="mslow" min="40" max="100" value="100"><output id="mslowv">100%</output></label>
+</div>
+<div class="kbwrap"><div class="kb25" id="kb25" aria-label="Клавиатура monologue E–E"></div>
+<div class="msteps" id="msteps"></div></div>
+<p class="mnote">Жёлтая клавиша — тоника, голубые — ноты мелодии. Цифры снизу — номер клавиши слева направо при OCTAVE в центре. Тап по клавише проигрывает ноту.</p>
+<div class="mgrid" id="mrec"></div>
+<div class="howto" id="mhow"></div>
+</div>
+</div>
+</main>
 <script>
 {
 
@@ -272,7 +362,7 @@ function llmErr(e){return e?.code==='badkey'?'Ключ Anthropic не подош
 
 function saveBlob(name,blob){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
 
-function show(){const t=location.hash==='#gen'?'gen':'search';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+function show(){const t=['#gen','#mono'].includes(location.hash)?location.hash.slice(1):'search';$('#v-search').hidden=t!=='search';$('#v-gen').hidden=t!=='gen';$('#v-mono').hidden=t!=='mono';document.querySelectorAll('nav .tab').forEach(a=>{if(a.dataset.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',show);
 
 const SR_=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -674,6 +764,280 @@ $('#rnd').onclick=()=>{if(!cfg.ai){const k=Object.keys(OFF),n=k[Math.floor(Math.
 
 drawAll();
 mic($('#gmic'),$('#txt'));
+}
+
+
+/* ---------- monologue tutor ---------- */
+{
+const NM=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const RU=['До','До#','Ре','Ре#','Ми','Фа','Фа#','Соль','Соль#','Ля','Ля#','Си'];
+const pcOf=k=>(4+k)%12; // key index 0 = E
+const kname=k=>RU[pcOf(k)];
+const BLACK=new Set([1,3,6,8,10]);
+const SCALES={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],dorian:[0,2,3,5,7,9,10],phrygian:[0,1,3,5,7,8,10],penta:[0,3,5,7,10],blues:[0,3,5,6,7,10],majpenta:[0,2,4,7,9]};
+const SCN={minor:'минор',major:'мажор',dorian:'дорийский',phrygian:'фригийский',penta:'минорная пентатоника',blues:'блюзовый',majpenta:'мажорная пентатоника'};
+const STY={acid:'Эсид бас',techno:'Техно бас',bass:'Грув бас',sub:'Саб / 808 бас',lead:'Лид мелодия',arp:'Арпеджио',pluck:'Плак',drone:'Дрон',wobble:'Вобл бас'};
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+
+/* ---- parse free text ---- */
+function parse(t){
+ const s=' '+t.toLowerCase().replace(/ё/g,'е')+' ';
+ const o={style:null,root:null,scale:null,bpm:null,mood:null,speed:null,level:1};
+ const S=[['acid',/эсид|асид|acid|303|кислот/],['wobble',/вобл|wobble|дабстеп|dubstep/],['sub',/саб|sub|808|трэп|треп|trap/],['techno',/техно|techno/],['arp',/арп|arp/],['pluck',/плак|pluck|щипк/],['drone',/дрон|drone|эмбиент|ambient|пэд|пад /],['lead',/лид|lead|мелоди|соло|тем[ау] |напев|хук/],['bass',/бас|bass|хаус|house|грув|фанк|funk|диско/]];
+ for(const [k,r] of S)if(r.test(s)){o.style=k;break}
+ const KEYS=[['до',0],['ре',2],['ми',4],['фа',5],['соль',7],['ля',9],['си',11],['c',0],['d',2],['e',4],['f',5],['g',7],['a',9],['b',11],['h',11]];
+ for(const m of s.matchAll(/(?:^|[\s,(])(до|ре|ми|фа|соль|ля|си|[cdefgabh])(?![а-яa-z])(?:\s*-?\s*(диез|бемоль|#|♯|♭)(?![а-яa-z]))?\s*(минор|мажор|moll|dur|minor|major|дорийск\S*|фригийск\S*|пентатоник\S*|блюз\S*)?(?![а-яa-z])/gi)){
+  const ru=/^(до|ре|ми|фа|соль|ля|си)$/.test(m[1].toLowerCase());
+  if(!(m[3]||m[2]||(ru&&m[1].toLowerCase()!=='до')))continue;
+  let pc=KEYS.find(k=>k[0]===m[1].toLowerCase())[1];if(m[2])pc+=/диез|#|♯/.test(m[2])?1:-1;o.root=(pc+12)%12;
+  const q=(m[3]||'').toLowerCase();o.scale=/мажор|dur|major/.test(q)?'major':/дорийск/.test(q)?'dorian':/фригийск/.test(q)?'phrygian':/пентатоник/.test(q)?'penta':/блюз/.test(q)?'blues':q?'minor':null;
+  break;
+ }
+ if(!o.scale){if(/мажор|major|весел|радост|светл|счастлив/.test(s))o.scale='major';else if(/минор|minor/.test(s))o.scale='minor';else if(/пентатоник/.test(s))o.scale='penta';else if(/блюз/.test(s))o.scale='blues';else if(/восточн|арабск|армянск|фригийск/.test(s))o.scale='phrygian';else if(/дорийск/.test(s))o.scale='dorian'}
+ const b=s.match(/(\d{2,3})\s*(bpm|бпм|уд)?/);if(b&&+b[1]>=50&&+b[1]<=200)o.bpm=+b[1];
+ if(/темн|мрачн|злой|агрессив|жестк|тяжел/.test(s))o.mood='dark';else if(/весел|радост|светл|счастлив|легк[иа]/.test(s))o.mood='bright';else if(/грустн|печал|меланхол/.test(s))o.mood='sad';
+ if(/быстр|бодр|fast/.test(s))o.speed='fast';else if(/медлен|спокойн|slow/.test(s))o.speed='slow';
+ if(/прост|легк|новичк|начина/.test(s))o.level=0;else if(/сложн|продвин|виртуоз/.test(s))o.level=2;
+ o.slides=/слайд|slide|глайд|скольж/.test(s);
+ return o;
+}
+
+/* ---- sound recipes (clock: 7 = min, 12 = middle, 17 = max) ---- */
+const R={
+ acid:{bpm:130,v1:['SAW',13],v2:['SAW','8\'',12,'OFF',9],mix:[17,7],f:[10,14.5],eg:['A/D',7,11,14,'CUTOFF'],lfo:['TRI','SLOW',10,7,'CUTOFF'],drive:13,why:'Один пилообразный VCO, закрытый фильтр с высоким резонансом и короткая огибающая на CUTOFF — это и есть «квак» эсида. Слайды делают тот самый плавающий звук.'},
+ techno:{bpm:128,v1:['SAW',12],v2:['SAW','16\'',12.3,'OFF',9],mix:[16,13],f:[9.5,11],eg:['A/D',7,10,13,'CUTOFF'],lfo:['TRI','SLOW',9,7,'CUTOFF'],drive:14,why:'Два пилообразных VCO, второй на октаву ниже и чуть расстроен, дают плотный низ. Короткий спад огибающей делает бас тугим, DRIVE добавляет грязи.'},
+ bass:{bpm:122,v1:['SQR',11],v2:['SAW','16\'',12.2,'OFF',9],mix:[15,12],f:[11,10],eg:['A/G/D',7,10.5,12.5,'CUTOFF'],lfo:['TRI','SLOW',9,7,'CUTOFF'],drive:11,why:'Квадрат плюс пила октавой ниже дают тёплый круглый бас. A/G/D держит ноту, пока клавиша нажата, поэтому длина нот зависит от того, как ты играешь.'},
+ sub:{bpm:140,v1:['TRI',7],v2:['SAW','8\'',12,'OFF',9],mix:[17,7],f:[13,7],eg:['A/G/D',7,13,12,'CUTOFF'],lfo:['TRI','SLOW',9,7,'PITCH'],drive:12.5,why:'Треугольник почти без обертонов — это чистый саб. Немного DRIVE, чтобы бас был слышен и на маленьких колонках. Слайды на нотах дают типичный 808-глайд.'},
+ lead:{bpm:110,v1:['SQR',11.5],v2:['SAW','8\'',12.2,'OFF',9],mix:[15,14],f:[13,10.5],eg:['A/G/D',8,11,12.5,'CUTOFF'],lfo:['TRI','SLOW',12,8.5,'PITCH'],drive:10,why:'Два VCO чуть расстроены друг относительно друга, поэтому лид звучит толще. LFO на PITCH даёт лёгкое вибрато, фильтр открыт, чтобы мелодия звучала ярко.'},
+ arp:{bpm:124,v1:['SAW',12],v2:['TRI','4\'',12,'OFF',9],mix:[16,11],f:[10,12],eg:['A/D',7,10,14,'CUTOFF'],lfo:['TRI','SLOW',9,7,'CUTOFF'],drive:11,why:'Короткая огибающая A/D делает каждую ноту отдельным щелчком, а VCO2 треугольником на октаву выше добавляет блеска.'},
+ pluck:{bpm:100,v1:['SAW',12],v2:['TRI','8\'',12.1,'OFF',9],mix:[15,13],f:[9.5,12.5],eg:['A/D',7,10.5,15,'CUTOFF'],lfo:['TRI','SLOW',9,7,'CUTOFF'],drive:10,why:'Сильная огибающая на почти закрытый фильтр с быстрым спадом даёт звук, как будто дёрнули струну.'},
+ drone:{bpm:80,v1:['SAW',13],v2:['SAW','16\'',12.4,'RING',12],mix:[14,13],f:[11,14],eg:['GATE',7,12,12,'CUTOFF'],lfo:['TRI','SLOW',8.5,11,'CUTOFF'],drive:12,why:'Медленный LFO плавно двигает фильтр, а RING-модуляция между VCO делает звук металлическим и живым. Держи ноту и крути CUTOFF и RESONANCE руками.'},
+ wobble:{bpm:140,v1:['SAW',13],v2:['SAW','16\'',12.2,'OFF',9],mix:[16,14],f:[9,13],eg:['A/G/D',7,11,12,'CUTOFF'],lfo:['TRI','SLOW',13,14,'CUTOFF'],drive:15,why:'Вобл делает LFO на CUTOFF: RATE задаёт скорость «воу-воу». Крути RATE в такт прямо во время игры, это главный приём.'}
+};
+const DEF={acid:{root:9,scale:'minor'},techno:{root:5,scale:'minor'},bass:{root:9,scale:'dorian'},sub:{root:1,scale:'minor'},lead:{root:0,scale:'major'},arp:{root:4,scale:'minor'},pluck:{root:7,scale:'major'},drone:{root:2,scale:'minor'},wobble:{root:4,scale:'minor'}};
+
+/* ---- melody generator: returns 16 steps {k,len,slide} or null; k = key index 0..24 (0 = lowest E) ---- */
+function gen(o,seed){
+ const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)],chance=p=>r()<p;
+ const sc=SCALES[o.scale];
+ const low=['acid','techno','bass','sub','wobble'].includes(o.style);
+ let base=(o.root-4+12)%12;if(!low&&base<5)base+=12; // key index of root
+ const deg=(d,oc=0)=>{const n=sc.length,q=Math.floor(d/n),i=((d%n)+n)%n;return base+sc[i]+12*(q+oc)};
+ const top=low?Math.min(24,base+15):24,fit=k=>{while(k>top)k-=12;while(k<0)k+=12;return k};
+ const st=Array.from({length:16},()=>null),put=(i,k,len=1,slide=false)=>{st[i]={k:fit(k),len,slide}};
+ const lv=o.level,dark=o.mood==='dark';
+ const color=dark?[0,0,0,2,4,6]:[0,0,2,4,5,7];
+ if(o.style==='acid'){
+  const rest=lv===0?[1,5,9,13,3,11]:pick([[3,10],[6,13],[2,11],[7,14]]);
+  for(let i=0;i<16;i++){if(rest.includes(i))continue;let d=i%4===0?0:pick(lv===0?[0,0,4,-1]:[0,0,0,2,4,-1,-2,1]);let oc=d===0&&chance(lv===0?.15:.3)?1:0;put(i,deg(d,oc),1,lv>0&&chance(o.slides?.35:.18)&&i<15)}
+ }else if(o.style==='techno'){
+  const pat=lv===0?[2,6,10,14]:pick([[2,6,10,14],[1,2,3,5,6,7,9,10,11,13,14,15],[2,3,6,7,10,11,14,15]]);
+  for(const i of pat)put(i,deg(i>=13&&lv>0&&chance(.6)?pick([4,6,-3]):0,0),1,false);
+ }else if(o.style==='bass'||o.style==='wobble'){
+  const pat=o.style==='wobble'?[0,6,8,12]:lv===0?[0,3,8,11]:pick([[0,3,6,8,10,13],[0,2,3,7,8,11,14],[0,3,7,8,10,12,14]]);
+  pat.forEach((i,n)=>{const nx=pat[n+1]??16;const len=o.style==='wobble'?nx-i:Math.max(1,Math.min(2,nx-i-1));put(i,deg(n===0?0:pick(color)),len,o.slides&&chance(.4))});
+ }else if(o.style==='sub'){
+  const pat=lv===0?[[0,6],[8,6]]:pick([[[0,6],[7,2],[10,6]],[[0,3],[3,4],[10,4],[14,2]],[[0,7],[8,2],[11,5]]]);
+  pat.forEach(([i,l],n)=>put(i,deg(n===0?0:pick([0,4,7,-1,3]),0),l,lv>0&&n>0&&chance(.6)));
+ }else if(o.style==='arp'){
+  const ch=[0,2,4,7];const seq=lv===0?[0,1,2,3,2,1,0,1]:pick([[0,1,2,3,2,1],[0,2,1,3],[0,1,2,3,4,5],[0,3,1,2]]);
+  const ext=[0,2,4,7,9,11];
+  for(let i=0;i<16;i++){const x=seq[i%seq.length];const d=lv===0?ch[x%4]+(x>3?7:0):ext[x%ext.length];if(lv===2&&i%8===7)continue;put(i,deg(d+(i>=8&&lv>0?pick([0,0,3]):0)),1,false)}
+ }else if(o.style==='pluck'){
+  const pat=lv===0?[0,4,8,12]:[0,3,6,8,10,12,14];let d=0;
+  pat.forEach((i,n)=>{d=n===0?0:Math.max(-2,Math.min(7,d+pick([-2,-1,1,2,3])));put(i,deg(d),1)});
+ }else if(o.style==='drone'){
+  if(lv===0)put(0,deg(0),16);else{put(0,deg(0),8);put(8,deg(pick([4,3,5])),8,true)}
+ }else{ // lead
+  const rh=lv===0?[[0,2],[2,2],[4,4],[8,2],[10,2],[12,4]]:pick([[[0,2],[2,1],[3,1],[4,2],[6,2],[8,3],[11,1],[12,4]],[[0,1],[1,1],[2,2],[4,1],[5,1],[6,2],[8,2],[10,2],[12,4]],[[0,3],[3,1],[4,2],[6,2],[8,1],[9,1],[10,2],[12,4]]]);
+  let d=pick([0,2,4]);
+  rh.forEach(([i,l],n)=>{if(n===rh.length-1)d=pick([0,0,7]);else if(n>0)d=Math.max(-3,Math.min(9,d+pick(lv===0?[-1,1,-1,1,0]:[-2,-1,1,2,1,-1,3,-3])));put(i,deg(d),l,false)});
+ }
+ if(!st.some(Boolean))put(0,deg(0),4);
+ return st;
+}
+
+/* ---- state, render ---- */
+let M=null,seed=1;
+function build(text,keepSeed){
+ const o=parse(text);
+ if(!o.style)o.style='lead';
+ const d=DEF[o.style];if(o.root===null)o.root=d.root;if(!o.scale)o.scale=d.scale;
+ if(['acid','techno','wobble'].includes(o.style)&&o.scale==='major'&&!/мажор|major/.test(text.toLowerCase()))o.scale='minor';
+ const rc=JSON.parse(JSON.stringify(R[o.style]));
+ if(o.mood==='dark'){rc.f[0]=Math.max(8,rc.f[0]-1);rc.drive=Math.min(16,rc.drive+1.5)}
+ if(o.mood==='bright'){rc.f[0]=Math.min(16,rc.f[0]+1.5)}
+ let bpm=o.bpm||rc.bpm;if(!o.bpm&&o.speed==='fast')bpm+=15;if(!o.bpm&&o.speed==='slow')bpm-=20;
+ if(!keepSeed)seed=Math.floor(Math.random()*1e9);
+ M={o,rc,bpm,steps:gen(o,seed),text,ai:null};
+ render();
+}
+const clk=h=>{const hh=Math.floor(h),mm=Math.round((h-hh)*60);const d=hh>12?hh-12:hh;return d+(mm?':'+String(mm).padStart(2,'0'):'')+' ч'};
+const knob=h=>{const a=(h-12)*27;return `<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="16" fill="#2a2a2a" stroke="#444"/><line x1="0" y1="0" x2="0" y2="-14" stroke="var(--h)" stroke-width="3.5" stroke-linecap="round" transform="rotate(${a})"/></svg>`};
+const swi=()=>`<svg viewBox="-20 -20 40 40" aria-hidden="true"><rect x="-7" y="-15" width="14" height="30" rx="5" fill="#2a2a2a" stroke="#444"/><rect x="-5" y="-6" width="10" height="12" rx="3" fill="var(--h)"/></svg>`;
+function recipeCards(rc){
+ const K=(n,h,tip='')=>`<div class="ctl">${knob(h)}<b>${n}</b><span title="${esc(tip)}">${clk(h)}</span></div>`,W=(n,v)=>`<div class="ctl">${swi()}<b>${n}</b><span class="sw">${esc(v)}</span></div>`;
+ const c=[
+  ['Общее',W('OCTAVE','0 (центр)')+K('DRIVE',rc.drive)],
+  ['VCO 1',W('WAVE',rc.v1[0])+K('SHAPE',rc.v1[1])],
+  ['VCO 2',W('WAVE',rc.v2[0])+W('OCTAVE',rc.v2[1])+K('PITCH',rc.v2[2])+W('SYNC/RING',rc.v2[3])+K('SHAPE',rc.v2[4])],
+  ['MIXER',K('VCO 1',rc.mix[0])+K('VCO 2',rc.mix[1])],
+  ['FILTER',K('CUTOFF',rc.f[0])+K('RESONANCE',rc.f[1])],
+  ['EG',W('TYPE',rc.eg[0])+K('ATTACK',rc.eg[1])+K('DECAY',rc.eg[2])+K('INT',rc.eg[3])+W('TARGET',rc.eg[4])],
+  ['LFO',W('WAVE',rc.lfo[0])+W('MODE',rc.lfo[1])+K('RATE',rc.lfo[2])+K('INT',rc.lfo[3])+W('TARGET',rc.lfo[4])],
+  ['SEQUENCER',`<div class="ctl">${knob(12)}<b>TEMPO</b><span>${M.bpm} BPM</span></div>`]
+ ];
+ return c.map(([h,b])=>`<div class="mcard"><h3>${h}</h3>${b}</div>`).join('');
+}
+function drawKb(){
+ const used=new Set(),root=(M.o.root-4+12)%12;M.steps.forEach(s=>s&&used.add(s.k));
+ const whites=[];for(let k=0;k<25;k++)if(!BLACK.has(pcOf(k)))whites.push(k);
+ const W=100/whites.length;let h='';
+ whites.forEach((k,i)=>{h+=`<div class="w${used.has(k)?' use':''}${pcOf(k)===M.o.root?' root':''}" data-k="${k}" style="left:${i*W}%;width:${W}%"><span class="n">${used.has(k)||pcOf(k)===M.o.root?kname(k):''}</span><span class="ix">${k+1}</span></div>`});
+ for(let k=0;k<25;k++)if(BLACK.has(pcOf(k))){const wi=whites.filter(x=>x<k).length;h+=`<div class="b${used.has(k)?' use':''}${pcOf(k)===M.o.root?' root':''}" data-k="${k}" style="left:${wi*W-W*0.32}%;width:${W*0.64}%"><span class="n">${used.has(k)||pcOf(k)===M.o.root?kname(k):''}</span><span class="ix">${k+1}</span></div>`}
+ $('#kb25').innerHTML=h;
+}
+function drawSteps(){
+ const cells=[];let hold=0,hk=null;
+ for(let i=0;i<16;i++){const s=M.steps[i];
+  if(s){hold=s.len-1;hk=s.k;cells.push(`<div class="on${s.slide?' sl':''}">${esc(kname(s.k))}<small>кл. ${s.k+1}</small><small>шаг ${i+1}</small></div>`)}
+  else if(hold>0){hold--;cells.push(`<div class="tie">—<small>держать</small></div>`)}
+  else cells.push(`<div>·<small>${i+1}</small></div>`)}
+ $('#msteps').innerHTML=cells.join('');
+}
+function howto(){
+ const lines=[];
+ for(let i=0;i<16;){const s=M.steps[i];
+  if(s){const L=Math.min(s.len,16-i);
+   if(L>1)lines.push(`<li><b>Шаги ${i+1}–${i+L}:</b> зажми <b>${esc(kname(s.k))}</b> (клавиша ${s.k+1}) и, не отпуская, нажми <kbd>REST</kbd> ${L-1} раз${L-1>1&&L-1<5?'а':''}, потом отпусти. Нота растянется на ${L} шагов.</li>`);
+   else lines.push(`<li><b>Шаг ${i+1}:</b> нажми и отпусти <b>${esc(kname(s.k))}</b> (клавиша ${s.k+1})</li>`);
+   i+=L}
+  else{let j=i;while(j<16&&!M.steps[j])j++;const n=j-i;lines.push(n>1?`<li><b>Шаги ${i+1}–${j}:</b> <kbd>REST</kbd> ${n} раз${n<5?'а':''} (пауза)</li>`:`<li><b>Шаг ${i+1}:</b> <kbd>REST</kbd> (пауза)</li>`);i=j}}
+ const sl=M.steps.map((s,i)=>s&&s.slide?i+1:null).filter(Boolean);
+ const play=[];let hold2=0;
+ for(let i=0;i<16;i++){const s=M.steps[i];if(s){play.push(esc(kname(s.k))+' ('+(s.k+1)+')'+(s.len>1?' держать '+s.len:''));hold2=s.len-1}else if(hold2>0)hold2--;else play.push('·')}
+ $('#mhow').innerHTML=`
+<section><h3>1. Выставь звук</h3><ol>
+<li>Выбери любую программу, которую не жалко менять. Свой звук потом сохранишь в пустую ячейку.</li>
+<li>Выстави переключатели и ручки как в карточках выше. «12 ч» значит ручка смотрит вверх, «7 ч» — до упора влево, «5 ч» — до упора вправо.</li>
+<li>Крутя ручку, смотри на экран monologue: он показывает точное значение.</li>
+<li>Это отправная точка. Дальше крути CUTOFF и RESONANCE на слух, это главные ручки.</li>
+</ol></section>
+<section><h3>2. Сыграй руками</h3><ol>
+<li>OCTAVE в центр. Клавиша 1 — самая левая Ми.</li>
+<li>Нажми ▶ на сайте и сыграй вместе. Ползунком «Темп для разучивания» сначала поставь 60–70%.</li>
+<li>Порядок (в скобках номер клавиши, · пауза): ${play.join(' → ')}</li>
+<li>Играй одной правой рукой. Ноты рядом бери соседними пальцами, а на скачки двигай всю кисть.</li>
+</ol></section>
+<section><h3>3. Запиши в секвенсор (STEP REC)</h3><ol>
+<li>Секвенсор должен стоять. Переключатель MOTION/SLIDE/NOTE поставь на <kbd>NOTE</kbd>.</li>
+<li>Нажми <kbd>REC</kbd>. На экране появится STEP REC и STEP 1.</li>
+${lines.join('')}
+<li>После 16-го шага запись остановится сама. Остановить раньше можно кнопкой <kbd>REC</kbd>.</li>
+${sl.length?`<li>Слайды: переключатель на <kbd>SLIDE</kbd>, нажми кнопки шагов ${sl.join(', ')}, затем верни переключатель на <kbd>NOTE</kbd>.</li>`:''}
+<li>Выстави <kbd>TEMPO</kbd> на ${M.bpm} BPM и нажми <kbd>PLAY</kbd>.</li>
+</ol></section>
+<section><h3>4. Играй с этим</h3><ol>
+<li><kbd>KEY TRG/HOLD</kbd>: зажми кнопку, и секвенция будет крутиться сама, а нажатие на любую клавишу транспонирует её. Так из одного рисунка получается целая партия.</li>
+<li>Пока играет, крути CUTOFF. Если хочешь, чтобы он менялся сам, поставь переключатель на <kbd>MOTION</kbd>, держи кнопку шага и крути ручку: так ручка запишется в этот шаг.</li>
+<li>Сохранить: <kbd>WRITE</kbd> → ручкой PROGRAM/VALUE выбери пустую ячейку → снова <kbd>WRITE</kbd>.</li>
+</ol></section>`;
+}
+function render(){
+ $('#mres').hidden=false;$('#mmore').hidden=false;
+ $('#mt').textContent=M.ai?.title||STY[M.o.style];
+ $('#mtags').innerHTML=[RU[M.o.root]+' '+SCN[M.o.scale],M.bpm+' BPM',['простой','средний','сложный'][M.o.level]].map(x=>`<span>${esc(x)}</span>`).join('');
+ $('#mwhy').textContent=M.ai?.why||M.rc.why;
+ drawKb();drawSteps();$('#mrec').innerHTML=recipeCards(M.rc);howto();
+}
+
+/* ---- synth that roughly imitates the patch ---- */
+let ac=null,timer=null,playing=false,stepIdx=0,next=0;
+const fr=h=>Math.min(1,Math.max(0,(h-7)/10));
+const hz=k=>440*2**((k+40-69)/12); // key 0 = E2 (MIDI 40)
+function voice(t,k,dur,slideFrom){
+ const rc=M.rc,o1=ac.createOscillator(),o2=rc.v2[0]==='NOISE'?null:ac.createOscillator(),m1=ac.createGain(),m2=ac.createGain(),f=ac.createBiquadFilter(),vca=ac.createGain(),sh=ac.createWaveShaper();
+ o1.type={SAW:'sawtooth',TRI:'triangle',SQR:'square'}[rc.v1[0]];
+ const oc={'16\'':-12,'8\'':0,'4\'':12,'2\'':24}[rc.v2[1]],det=(fr(rc.v2[2])-.5)*2400;
+ const F=hz(k);
+ if(slideFrom!=null){o1.frequency.setValueAtTime(hz(slideFrom),t);o1.frequency.exponentialRampToValueAtTime(F,t+.07)}else o1.frequency.setValueAtTime(F,t);
+ m1.gain.value=fr(rc.mix[0])*.5;o1.connect(m1).connect(f);
+ if(o2){o2.type=rc.v2[0]==='SAW'?'sawtooth':'triangle';const F2=F*2**((oc*100+det)/1200);if(slideFrom!=null){o2.frequency.setValueAtTime(hz(slideFrom)*2**((oc*100+det)/1200),t);o2.frequency.exponentialRampToValueAtTime(F2,t+.07)}else o2.frequency.setValueAtTime(F2,t);m2.gain.value=fr(rc.mix[1])*.5;o2.connect(m2).connect(f)}
+ f.type='lowpass';f.Q.value=.7+fr(rc.f[1])*16;
+ const cut=30*2**(fr(rc.f[0])*9.5),eg=rc.eg,atk=.002+fr(eg[1])**3*2,dec=.03+fr(eg[2])**2*2.5,amt=(fr(eg[3])-.5)*2;
+ f.frequency.setValueAtTime(cut,t);
+ if(eg[4]==='CUTOFF'&&amt){const pk=Math.min(18000,Math.max(30,cut*2**(amt*6)));f.frequency.linearRampToValueAtTime(pk,t+atk);f.frequency.setTargetAtTime(cut,t+atk,dec/3)}
+ const end=t+dur;
+ vca.gain.setValueAtTime(0,t);vca.gain.linearRampToValueAtTime(.8,t+(eg[0]==='GATE'?.003:atk));
+ if(eg[0]==='A/D')vca.gain.setTargetAtTime(0,t+atk,dec/3);else{vca.gain.setValueAtTime(.8,end);vca.gain.setTargetAtTime(0,end,eg[0]==='GATE'?.01:dec/3)}
+ const lf=rc.lfo,li=fr(lf[3]);
+ if(li>0.02){const l=ac.createOscillator(),lg=ac.createGain();l.type={SAW:'sawtooth',TRI:'triangle',SQR:'square'}[lf[0]];l.frequency.value=(lf[1]==='FAST'?.5*2**(fr(lf[2])*12):.05*2**(fr(lf[2])*9));
+  if(lf[4]==='PITCH'){lg.gain.value=li*30;l.connect(lg);lg.connect(o1.detune);if(o2)lg.connect(o2.detune)}else{lg.gain.value=li*cut*3;l.connect(lg).connect(f.frequency)}
+  l.start(t);l.stop(end+dec+.5)}
+ const d=fr(rc.drive)*30,n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=(1+d)*x/(1+d*Math.abs(x))}sh.curve=c;
+ const out=ac.createGain();out.gain.value=.5;
+ f.connect(sh).connect(vca).connect(out).connect(ac.destination);
+ const stop=end+(eg[0]==='A/D'?dec*2:dec*2)+.1;o1.start(t);o1.stop(stop);if(o2){o2.start(t);o2.stop(stop)}
+}
+function sched(){
+ const sd=60/(M.bpm*(+$('#mslow').value/100))/4;
+ while(next<ac.currentTime+.12){
+  const i=stepIdx%16,s=M.steps[i];
+  if(s){let prev=null;if(i>0||true){for(let j=1;j<=16;j++){const p=M.steps[(i-j+16)%16];if(p){prev=p.slide&&((i-j+16)%16)+p.len===i?p.k:null;break}}}
+   voice(next,s.k,sd*(s.len-(s.slide?0:.25)),prev)}
+  const at=next,ii=i;setTimeout(()=>{if(!playing)return;document.querySelectorAll('#msteps .now,#kb25 .hit').forEach(x=>x.classList.remove('now','hit'));$('#msteps').children[ii]?.classList.add('now');let cur=M.steps[ii];if(!cur){for(let j=1;j<16;j++){const p=M.steps[(ii-j+16)%16];if(p){if(p.len>j)cur=p;break}}}if(cur)$(`#kb25 [data-k="${cur.k}"]`)?.classList.add('hit')},Math.max(0,(at-ac.currentTime)*1000));
+  next+=sd;stepIdx++;
+ }
+}
+async function mplay(){
+ if(playing){playing=false;clearInterval(timer);$('#mpp').textContent='▶ Слушать';document.querySelectorAll('#msteps .now,#kb25 .hit').forEach(x=>x.classList.remove('now','hit'));return}
+ if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();
+ playing=true;stepIdx=0;next=ac.currentTime+.05;timer=setInterval(sched,25);sched();$('#mpp').textContent='■ Стоп';
+}
+$('#mpp').onclick=mplay;
+$('#mslow').oninput=()=>$('#mslowv').textContent=$('#mslow').value+'%';
+$('#kb25').onclick=async e=>{const el=e.target.closest('[data-k]');if(!el||!M)return;if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();voice(ac.currentTime+.01,+el.dataset.k,.4,null);el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),300)};
+
+/* ---- AI (optional) ---- */
+async function aiBuild(text){
+ const prompt=`You teach a beginner to play a Korg monologue (25 keys E to E, OCTAVE switch centered; key index 0 = lowest E, 24 = highest E; mono, 16-step sequencer).
+Request (Russian, maybe dictated): """${text}"""
+Write an ORIGINAL 16-step pattern in the requested style. If they name a specific copyrighted song, do not transcribe it: write an original melody with a similar feel and say so in "why".
+Sound recipe uses knob positions as clock hours 7 (min) .. 12 (middle) .. 17 (max), decimals allowed.
+Return JSON only:
+{"title":"short Russian title","style":one of ${JSON.stringify(Object.keys(STY))},"root":0-11 pitch class (0=C),"scale":one of ${JSON.stringify(Object.keys(SCALES))},"bpm":50-200,
+"steps":[16 items: null (rest or held) or {"k":0-24,"len":1-16 steps,"slide":bool}],
+"rc":{"v1":["SAW"|"TRI"|"SQR",shape],"v2":["SAW"|"TRI"|"NOISE","16'"|"8'"|"4'"|"2'",pitch,"OFF"|"SYNC"|"RING",shape],"mix":[vco1,vco2],"f":[cutoff,resonance],"eg":["GATE"|"A/G/D"|"A/D",attack,decay,int,"CUTOFF"|"PITCH"|"PITCH 2"],"lfo":["SAW"|"TRI"|"SQR","FAST"|"SLOW"|"1-SHOT",rate,int,"PITCH"|"SHAPE"|"CUTOFF"],"drive":drive},
+"why":"2-3 Russian sentences: what makes this sound and what to tweak while playing"}`;
+ const r=await llm(prompt,false);
+ if(!Array.isArray(r.steps)||!r.rc)throw{code:'bad'};
+ const style=STY[r.style]?r.style:'lead';
+ const o={...parse(text),style,root:((+r.root%12)+12)%12,scale:SCALES[r.scale]?r.scale:'minor'};
+ const steps=Array.from({length:16},(_,i)=>{const s=r.steps[i];return s&&Number.isFinite(+s.k)?{k:Math.max(0,Math.min(24,Math.round(+s.k))),len:Math.max(1,Math.min(16-i,Math.round(+s.len||1))),slide:!!s.slide}:null});
+ const rc={...JSON.parse(JSON.stringify(R[style])),...r.rc,why:String(r.why||'')};
+ M={o,rc,bpm:Math.max(50,Math.min(200,+r.bpm||R[style].bpm)),steps,text,ai:{title:String(r.title||STY[style]),why:String(r.why||'')}};
+ render();
+}
+
+async function go(keep){
+ const t=$('#mq').value.trim()||'эсид бас в ля миноре';
+ const b=$('#mgo');b.disabled=true;b.textContent='Сочиняю…';
+ const was=playing;if(playing)mplay();
+ if(cfg.ai){try{await aiBuild(t)}catch(e){build(t,keep);$('#mwhy').textContent=llmErr(e)+' Показал вариант без ИИ.'}}
+ else build(t,keep);
+ b.disabled=false;b.textContent='Покажи';
+ if(!keep)$('#mres').scrollIntoView({behavior:'smooth',block:'start'});
+ if(was)mplay();
+}
+$('#mgo').onclick=()=>go(false);
+$('#mq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();go(false)}};
+$('#mmore').onclick=()=>{if(!M)return;const was=playing;if(playing)mplay();seed=Math.floor(Math.random()*1e9);M.steps=gen(M.o,seed);M.ai=null;render();if(was)mplay()};
+const lvl=d=>{if(!M)return;const was=playing;if(playing)mplay();M.o.level=Math.max(0,Math.min(2,M.o.level+d));M.steps=gen(M.o,seed);M.ai=null;render();if(was)mplay()};
+$('#measy').onclick=()=>lvl(-1);$('#mhard').onclick=()=>lvl(1);
+const MEX=['эсид бас ля минор 130 со слайдами','тёмный техно бас фа минор','простая мелодия до мажор для новичка','быстрое арпеджио ми минор','саб 808 бас до-диез минор','вобл бас дабстеп 140','восточная мелодия ре','дрон эмбиент медленный'];
+$('#mex').innerHTML=MEX.map(e=>`<button>${esc(e)}</button>`).join('');
+$('#mex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#mq').value=b.textContent;go(false)};
+mic($('#mmic'),$('#mq'));
 }
 
 drawSettings();show();
